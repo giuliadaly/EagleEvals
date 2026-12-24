@@ -181,6 +181,35 @@ test('search and real submission queries preserve course context and old reviews
   assert.equal((await queries.getCoursesPage('', 1, 'name', 0, 'Fixture')).total, 26);
   assert.equal((await queries.getCoursesPage('TEST 1000', 1, 'rating', 0, 'Fixture', true)).total, 0);
   assert.equal((await queries.getCoursesPage('', 1, 'rating', 4, 'English', true)).total, 1);
+
+  // The directory must filter published text before counting and paging, even
+  // when several instructors share a name, or have comments without ratings.
+  await pg.query(`INSERT INTO professors (id, name, legacy_document, source_snapshot)
+    SELECT lpad(to_hex(3000+n), 24, '0'), CASE WHEN n = 0 THEN 'Fixture Alpha' ELSE 'Fixture Taylor' END, '{}', 'test'
+    FROM generate_series(0,25) n`);
+  await pg.query(`INSERT INTO student_comments (id, course_id, professor_id, message, source, published)
+    SELECT 'feedback-' || n, $1, lpad(to_hex(3000+n), 24, '0'), 'Professor feedback ' || n, 'legacy_eagleeval', n > 0
+    FROM generate_series(0,25) n`, [course]);
+  await pg.query(`INSERT INTO reviews (id, course_id, professor_id, course_code, professor_name,
+    semester, section, source, published, legacy_document, source_snapshot, instructor_overall)
+    VALUES (lpad(to_hex(4000), 24, '0'), $1, lpad(to_hex(3000), 24, '0'), 'ENGL1010', 'Fixture Alpha',
+      'Fall 2025', 99, 'legacy_eagleeval', true, '{}', 'test', 5)`, [course]);
+  const everyone = await queries.getProfessorsPage('Fixture', 1, 'name');
+  assert.equal(everyone.total, 26);
+  assert.equal(everyone.items[0].instructorOverall, 5);
+  const firstPage = await queries.getProfessorsPage('Fixture', 1, 'name', 0, true);
+  const secondPage = await queries.getProfessorsPage('Fixture', 2, 'name', 0, true);
+  assert.equal(firstPage.total, 25);
+  assert.equal(firstPage.totalPages, 2);
+  assert.equal(firstPage.items.length, 24);
+  assert.equal(secondPage.items.length, 1);
+  const writtenProfessors = [...firstPage.items, ...secondPage.items];
+  assert.equal(new Set(writtenProfessors.map(item => item.id)).size, 25);
+  assert.ok(writtenProfessors.every(item => item.commentCount === 1 && !item.reviewCount));
+  assert.equal((await queries.getProfessorsPage('Fixture', 1, 'rating', 4, true)).total, 0);
+  assert.equal((await queries.getProfessorsPage('ONeill', 1, 'comments', 0, true)).items[0].id, otherProfessor);
+  assert.equal((await queries.getProfessorsPage('', 1, 'comments', 0, true)).items[0].id, otherProfessor);
+  assert.equal((await queries.getProfessorsPage('Zimerman', 1, 'course', 0, true)).items[0].id, professor);
 });
 
 test('review filtering retains unknown terms and separates class recency from posting recency', () => {

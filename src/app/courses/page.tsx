@@ -8,8 +8,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { formatCount } from "@/data/format";
 import { getCoursesPage } from "@/data/queries";
-import { CourseFilters } from "./course-filters";
-import styles from "./directory.module.css";
+import { DirectoryFilters } from "@/components/directory-filters";
+import styles from "@/components/directory.module.css";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<DirectoryParams> }): Promise<Metadata> {
   return directoryMetadata("/courses", "Boston College course reviews", "Browse Boston College courses, compare instructors, and read anonymous student reviews.", await searchParams);
@@ -32,7 +32,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
             <h1>{subject ? `${subject} courses` : "Start with a course."}</h1>
             {subject ? <Link href="/courses"><ChevronIcon direction="left" /> All courses</Link> : null}
           </div>
-          <CourseFilters query={data.query} subject={subject} sort={sort} min={min} writtenOnly={writtenOnly}
+          <DirectoryFilters directory="courses" query={data.query} subject={subject} sort={sort} min={min} writtenOnly={writtenOnly}
             count={`${formatCount(data.total)} ${data.total === 1 ? "course" : "courses"}`} />
           {data.items.length ? <div className={styles.list}>{data.items.map(course =>
             <CourseCard key={course.id} course={course} currentSubject={subject} />

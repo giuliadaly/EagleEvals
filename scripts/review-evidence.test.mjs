@@ -43,6 +43,8 @@ test('catalog cards distinguish numerical records, written feedback and true unr
   for (const [Card, prop, base] of [[CourseCard, 'course', baseCourse], [ProfessorCard, 'professor', baseProfessor]]) {
     const render = updates => renderToStaticMarkup(createElement(Card, { [prop]: { ...base, ...updates } }));
     const withComments = render({});
+    assert.ok(withComments.includes(prop === 'professor' ? 'Instructor rating' : 'Course rating'));
+    assert.match(withComments, /<strong>4\.1<\/strong> \/ 5/);
     assert.match(withComments, /22 numerical evaluations/);
     assert.match(withComments, /14 written reviews/);
     assert.doesNotMatch(withComments, /22 (?:written )?reviews|Ratings only/);
@@ -58,6 +60,32 @@ test('catalog cards distinguish numerical records, written feedback and true unr
     assert.match(unrated, /No written reviews yet/);
     assert.match(unrated, /No rating/);
     assert.doesNotMatch(unrated, /Ratings only/);
+  }
+});
+
+test('professor and course filters keep distinct search targets and sort choices', () => {
+  const { DirectoryFilters } = loadTs('src/components/directory-filters.tsx', {
+    ...dependencies, 'next/form': { default: 'form' }, './directory.module.css': { default: {} },
+    '@/components/icons': { SearchIcon: () => null },
+  });
+  const render = (directory, sort) => renderToStaticMarkup(createElement(DirectoryFilters, {
+    directory, query: 'Sample', subject: 'English', sort, min: 4, writtenOnly: true, count: '1 result',
+  }));
+  const professors = render('professors', 'comments');
+  assert.match(professors, /action="\/professors"/);
+  assert.match(professors, /Professor name/);
+  assert.match(professors, /value="comments" selected="">Most written reviews/);
+  assert.match(professors, /value="course">Highest course rating/);
+  assert.match(professors, /value="rating">Highest instructor rating/);
+  assert.doesNotMatch(professors, /name="subject"/);
+  const courses = render('courses', 'instructor');
+  assert.match(courses, /action="\/courses"/);
+  assert.match(courses, /name="subject" value="English"/);
+  assert.match(courses, /value="instructor" selected="">Highest instructor rating/);
+  assert.doesNotMatch(courses, /value="comments"/);
+  for (const markup of [professors, courses]) {
+    assert.match(markup, /name="written"[^>]*checked=""[^>]*value="1"/);
+    assert.match(markup, /value="4" selected="">4.0 and above/);
   }
 });
 
