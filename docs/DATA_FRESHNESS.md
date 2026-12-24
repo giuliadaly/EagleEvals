@@ -42,8 +42,10 @@ course or professor, while the archive paginates the combined collection. Catalo
 and search counts use that same collection. Visitors do not trigger a separate
 provider crawl. Numerical evaluation averages still use only `reviews`.
 
-External recovery is an explicit snapshot/import operation, not a live
-subscription. Future source changes require another verified import. The recovery
+The [nightly BC sweep](DATABASE.md#nightly-bc-review-sweep) adds new external
+reviews only. It expires review data after publishing and catalog data when
+creating archive professors. Source edits and removals still require the
+separate, manually verified full import. The full recovery
 command queries every BC profile, including those reporting zero ratings, and
 follows cursors to exhaustion. Imported IDs, text, dates, class codes and raw
 documents are retained. Uncertain catalog links remain null, with comments still

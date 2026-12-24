@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "bc-review-sweep": {
+      "schedule": "0 0 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/maintenance/reviews",
+      "requestMethod": "POST"
+    }
+  }
+}

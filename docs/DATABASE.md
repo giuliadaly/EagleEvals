@@ -109,6 +109,48 @@ Unmatched professors and course codes remain searchable in the review archive.
 Do not create false catalog relationships or relabel imported rows as native
 submissions. Source URLs are available through unobtrusive “Original review” links.
 
+## Nightly BC review sweep
+
+The `bc-review-sweep` Vercel Schedule calls `POST /api/maintenance/reviews`
+at midnight in `America/New_York` (subject to Vercel's scheduling window).
+Use only with permission to collect and republish the BC source reviews.
+The original EagleEval archive is static. Only Rate My Professors is polled.
+Set a unique random `CRON_SECRET` of at least 32 bytes in the EagleEvals
+production environment before deploying. Keep it out of previews, Git and logs.
+The route checks the project ID, production environment and bearer secret
+before opening the existing database connection. No schema change is needed.
+
+Use **Schedules → bc-review-sweep → Run now** in the production project to
+run once. The daily key in `migration_runs` allows one attempt per Boston
+date, including manual runs. A failed attempt or timeout waits until the
+next day. Disable the schedule in Vercel to pause it. Pause during manual
+snapshot work so those imports do not overlap.
+
+The sweep verifies the BC directory and paginates review IDs, including
+zero-count profiles. It requests details only for unseen IDs, up to 450 per
+run. Remaining IDs carry over to the next scan. There is a 100-request
+ceiling, a 150-second window to start requests and a 180-second function limit.
+Incomplete inventories, provider denials and identity conflicts stop the import.
+New profiles, reviews and the run result commit together. The sweep can fill
+a missing professor link but never replaces one or republishes a hidden row.
+Blank comments and those matching the site's link/contact filter stay private.
+Each saved record retains its source ID and date. External scores do not enter
+EagleEvals rating averages.
+
+Check function logs for `bc-review-sweep` and compare the published count
+against the public archive. For a database check, use:
+
+```sql
+SELECT snapshot_id, status, expected_counts, verification_manifest, completed_at
+FROM migration_runs WHERE snapshot_id LIKE 'rmp-daily-%'
+ORDER BY started_at DESC LIMIT 7;
+```
+
+Investigate failures or stale importing rows before intervening. A lost
+acknowledgement can follow a successful commit. Verify the run and source
+IDs first. If cache expiration failed after a commit, use the
+[manual cache purge](DATA_FRESHNESS.md).
+
 ## Manual external-review refresh
 
 `scripts/refresh-written-reviews.mjs` combines the existing collector and importer
