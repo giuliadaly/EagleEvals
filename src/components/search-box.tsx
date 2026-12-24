@@ -71,7 +71,7 @@ export function SearchBox({ compact = false, autoFocus = false, hero = false, in
 
   return (
     <div className="relative w-full">
-      <form onSubmit={submit} role="search" className={`relative ${hero ? styles.hero : ""}`}>
+      <form onSubmit={submit} role="search" className={`relative ${hero ? styles.hero : compact ? "" : styles.full}`}>
         <SearchIcon className={`pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ${compact ? "size-4" : "size-5"} text-[var(--muted)]`} />
         <label className="sr-only" htmlFor={listId}>Search courses and professors</label>
         <input
@@ -114,7 +114,7 @@ export function SearchBox({ compact = false, autoFocus = false, hero = false, in
           aria-controls={`${listId}-results`}
           aria-expanded={showPanel}
           aria-activedescendant={showPanel && activeIndex >= 0 ? `${listId}-option-${activeIndex}` : undefined}
-          placeholder={hero ? "Course or professor" : compact ? "Course or professor" : "Search a course, code, subject, or professor"}
+          placeholder="Course or professor"
           className={`w-full border border-[var(--line-strong)] bg-[var(--paper-raised)] text-[var(--ink)] shadow-sm outline-none transition focus:border-[var(--maroon)] focus:ring-4 focus:ring-[var(--gold)]/18 ${compact ? "h-10 rounded-[.375rem] pl-11 pr-4 text-sm" : "h-16 rounded-[.375rem] pl-13 pr-28 text-base sm:text-lg"}`}
         />
         {!compact ? (

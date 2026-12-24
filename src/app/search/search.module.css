@@ -1,0 +1,12 @@
+.main { flex: 1; max-width: 68rem; padding-block: clamp(1.45rem, 4vw, 3rem) 4rem; }
+.field { max-width: 38rem; margin-block: 1.15rem .55rem; }
+.results { min-width: 0; }
+.results label { display: inline-flex; gap: .45rem; align-items: center; padding: .75rem .15rem; min-height: 46px; margin-right: 1.4rem; font-size: .94rem; color: var(--muted); font-weight: 650; cursor: pointer; }
+.results label span { font-size: .82rem; font-variant-numeric: tabular-nums; }
+.results input:focus-visible + label { outline: 2px solid var(--maroon); outline-offset: 2px; }
+.results input:checked + label { color: var(--maroon-deep); box-shadow: inset 0 -3px var(--maroon-deep); }
+.courses:checked ~ .professorResults, .professors:checked ~ .courseResults { display: none; }
+.results section > div { border-top: 1px solid var(--line-strong); }
+.empty, .results section > p { padding-top: 1.25rem; color: var(--muted); overflow-wrap: anywhere; }
+.empty h2 { color: var(--ink); font-size: 1.2rem; font-weight: 650; margin-bottom: .3rem; }
+.empty a, .results section > a { display: inline-flex; align-items: center; min-height: 44px; margin: .8rem 1.25rem 0 0; font-size: .9rem; color: var(--maroon-deep); font-weight: 650; text-decoration: underline; text-underline-offset: .24em; }
