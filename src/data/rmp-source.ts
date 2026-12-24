@@ -1,17 +1,19 @@
-// Request IDs before fetching text. The displayed rating counts can lag, even at zero.
+import { rmpGrade } from "../../scripts/lib/rmp-grades.mjs";
+
+// Request IDs and grades before fetching text. The displayed rating counts can lag, even at zero.
 export const BC_SCHOOL = "U2Nob29sLTEyMg==";
 export const SOURCE = "https://www.ratemyprofessors.com/search/professors/122";
 const indexQuery = `query EagleEvalsIndex($schoolID: ID!, $after: String, $size: Int!) {
   newSearch { teachers(query: {schoolID: $schoolID, text: ""}, first: $size, after: $after) {
     resultCount pageInfo { hasNextPage endCursor }
     edges { node { id legacyId firstName lastName department numRatings school { id name }
-      ratings(first: 100) { edges { node { id } } pageInfo { hasNextPage endCursor } }
+      ratings(first: 100) { edges { node { id grade } } pageInfo { hasNextPage endCursor } }
     } }
   } }
 }`;
 const nextQuery = `query EagleEvalsMore($id: ID!, $after: String!) {
   node(id: $id) { ... on Teacher { id school { id }
-    ratings(first: 100, after: $after) { edges { node { id } } pageInfo { hasNextPage endCursor } }
+    ratings(first: 100, after: $after) { edges { node { id grade } } pageInfo { hasNextPage endCursor } }
   } }
 }`;
 
@@ -21,10 +23,10 @@ export type Teacher = {
 };
 export type Rating = {
   id: string; legacyId: number; class: string | null; comment: string; date: string;
-  wouldTakeAgain: string | null; teacher: { id: string; school: { id: string } };
+  grade: string | null; wouldTakeAgain: string | null; teacher: { id: string; school: { id: string } };
 };
 type Page<T> = { edges: { node: T }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
-type Profile = Teacher & { ratings: Page<{ id: string }> };
+type Profile = Teacher & { ratings: Page<{ id: string; grade: string | null }> };
 type Index = { newSearch: { teachers: Page<Profile> & { resultCount: number } } };
 export type RequestData = <T>(query: string, variables: Record<string, string | number | null>) => Promise<T>;
 
@@ -70,6 +72,7 @@ function cursor<T>(page: Page<T>, seen: Set<string>) {
 export async function scanSchool(request: RequestData) {
   const teachers = new Map<string, Teacher>();
   const owners = new Map<string, string>();
+  const grades = new Map<string, string | null>();
   let total = 0;
   // Ties in the directory sort can straddle page boundaries twice. A second
   // page size shifts those boundaries. Never infer completeness from page count.
@@ -97,6 +100,11 @@ export async function scanSchool(request: RequestData) {
             checkId(rating.id, "Rating");
             if (owners.has(rating.id) && owners.get(rating.id) !== teacher.id) throw new SourceError("conflict");
             owners.set(rating.id, teacher.id);
+            if (rating.grade === null || typeof rating.grade === "string") {
+              const grade = rmpGrade(rating.grade);
+              if (grades.has(rating.id) && grades.get(rating.id) !== grade) throw new SourceError("grade_conflict");
+              grades.set(rating.id, grade);
+            }
           }
           const more = cursor(reviews, cursors);
           if (!more) break;
@@ -110,7 +118,27 @@ export async function scanSchool(request: RequestData) {
     if (teachers.size === total) break;
   }
   if (teachers.size !== total || !owners.size) throw new SourceError("incomplete");
-  return { teachers, owners };
+  return { teachers, owners, grades };
+}
+
+// A few public ratings are accessible by ID but missing from the directory.
+// Check at most one extra batch. A missing node is never evidence of a grade change.
+export async function lookupUnlistedGrades(request: RequestData, ids: string[]) {
+  const batch = ids.slice(0, 15);
+  if (!batch.length) return [];
+  const vars = batch.map((_, i) => `$id${i}:ID!`).join(",");
+  const fields = batch.map((_, i) => `r${i}:node(id:$id${i}){... on Rating {
+    id grade teacher { id school { id } }
+  }}`).join("\n");
+  const result = await request<Record<string, Pick<Rating, "id" | "grade" | "teacher"> | null>>(
+    `query EagleEvalsGrades(${vars}){${fields}}`, Object.fromEntries(batch.map((id, i) => ["id" + i, id])));
+  return batch.flatMap((id, i) => {
+    const rating = result["r" + i];
+    if (!rating) return [];
+    if (rating.id !== id || rating.teacher?.school?.id !== BC_SCHOOL) throw new SourceError("identity");
+    if (rating.grade !== null && typeof rating.grade !== "string") return [];
+    return [{ id, teacher: rating.teacher.id, grade: rmpGrade(rating.grade) }];
+  });
 }
 
 export async function fetchMissing(request: RequestData, owners: Map<string, string>, ids: string[]) {
@@ -119,7 +147,7 @@ export async function fetchMissing(request: RequestData, owners: Map<string, str
     const batch = ids.slice(i, i + 15);
     const vars = batch.map((_, j) => `$id${j}:ID!`).join(",");
     const fields = batch.map((_, j) => `r${j}:node(id:$id${j}){... on Rating {
-      id legacyId class comment date wouldTakeAgain helpfulRating clarityRating difficultyRating
+      id legacyId class comment date wouldTakeAgain grade helpfulRating clarityRating difficultyRating
       teacher { id school { id } }
     }}`).join("\n");
     const result = await request<Record<string, Rating>>(`query EagleEvalsNew(${vars}){${fields}}`,

@@ -80,8 +80,12 @@ and analytics.
   with a five-second lock timeout. Historical comments stay unlinked and show
   “Semester not recorded”; never infer a class semester from the posting date.
 - `009_optional_review_grade.sql` adds nullable `student_comments.final_grade`
-  and appends it to `public_written_reviews`. Existing and external reviews
-  keep a null grade. Older clients can still submit without this field.
+  and appends it to `public_written_reviews`. Older clients can still submit
+  without this field.
+- `010_external_review_grades.sql` adds nullable `external_reviews.final_grade`
+  and exposes it in the same view. Grades are self-reported and never affect
+  numerical averages. A snapshot without a grade field preserves previously
+  matched grades for the same review and teacher.
 
 Apply the required migrations to each target database before deploying code
 that depends on them. The general schema command includes all versioned migrations.
@@ -124,7 +128,8 @@ The original EagleEval archive is static. Only Rate My Professors is polled.
 Set a unique random `CRON_SECRET` of at least 32 bytes in the EagleEvals
 production environment before deploying. Keep it out of previews, Git and logs.
 The route checks the project ID, production environment and bearer secret
-before opening the existing database connection. No schema change is needed.
+before opening the existing database connection. Apply migration 010 before
+deploying the grade-aware sweep.
 
 Use **Schedules → bc-review-sweep → Run now** in the production project to
 run once. The daily key in `migration_runs` allows one attempt per Boston
@@ -132,12 +137,19 @@ date, including manual runs. A failed attempt or timeout waits until the
 next day. Disable the schedule in Vercel to pause it. Pause during manual
 snapshot work so those imports do not overlap.
 
-The sweep verifies the BC directory and paginates review IDs, including
-zero-count profiles. It requests details only for unseen IDs, up to 450 per
+The sweep verifies the BC directory and paginates review IDs and grades,
+including zero-count profiles. It requests full details only for unseen IDs, up to 450 per
 run. Remaining IDs carry over to the next scan. There is a 100-request
 ceiling, a 150-second window to start requests and a 180-second function limit.
 Incomplete inventories, provider denials and identity conflicts stop the import.
-New profiles, reviews and the run result commit together. The sweep can fill
+For public reviews missing from the directory, the sweep checks up to 15
+known IDs in one extra request within the same budget. A missing review or
+omitted grade field leaves the stored grade alone. The sweep updates up to
+450 existing grades per run, prioritizing removals. Only exact review,
+teacher and BC matches qualify. Only final letter and pass/fail grades are
+shown. Run counts include `newGrades`, `gradesUpdated` and `gradesDeferred`.
+
+New profiles, reviews, grade changes and the run result commit together. The sweep can fill
 a missing professor link but never replaces one or republishes a hidden row.
 Blank comments and those matching the site's link/contact filter stay private.
 Each saved record retains its source ID and date. External scores do not enter

@@ -2,7 +2,10 @@ import type { NeonQueryFunction } from "@neondatabase/serverless";
 import {
   matchRecoveredProfessor, matchReviewCourse, normalizedName, sourceProfessorId, sourceCourseException,
 } from "../../scripts/lib/review-associations.mjs";
-import { BC_SCHOOL, SOURCE, scanSchool, fetchMissing, sourceClient, SourceError, type RequestData, type Rating } from "./rmp-source";
+import {
+  BC_SCHOOL, SOURCE, scanSchool, fetchMissing, lookupUnlistedGrades, sourceClient, SourceError, type RequestData, type Rating,
+} from "./rmp-source";
+import { GRADE_INVENTORY, planGradeChanges, rmpGrade, UPDATE_GRADES } from "../../scripts/lib/rmp-grades.mjs";
 import { contactOrLinkPattern } from "./review-validation";
 
 type Sql = NeonQueryFunction<false, false>;
@@ -10,6 +13,7 @@ type StoredProfile = { source_teacher_id: string; professor_id: string | null; d
 type Course = { id: string; code: string; title: string; catalog_source: string };
 type Run = { snapshot_id: string };
 const maxNew = 450;
+const maxGradeChanges = 450;
 
 function postedAt(value: string) {
   const date = value.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d) UTC$/);
@@ -30,9 +34,16 @@ async function claim(sql: Sql) {
 }
 
 async function prepare(sql: Sql, request: RequestData) {
-  const { teachers, owners } = await scanSchool(request);
+  const { teachers, owners, grades } = await scanSchool(request);
   // Include hidden and moderated records. A nightly sweep must never republish them.
-  const known = await sql.query("SELECT source_review_id, source_teacher_id FROM external_reviews");
+  const known = await sql.query(GRADE_INVENTORY);
+  const unlisted = known.filter(row => row.visible && !owners.has(row.source_review_id)).map(row => row.source_review_id);
+  for (const rating of await lookupUnlistedGrades(request, unlisted)) {
+    owners.set(rating.id, rating.teacher);
+    grades.set(rating.id, rating.grade);
+  }
+  const changes = planGradeChanges(known, owners, grades);
+  const gradeChanges = changes.slice(0, maxGradeChanges);
   for (const row of known) {
     const owner = owners.get(row.source_review_id);
     if (owner && row.source_teacher_id !== owner) throw new SourceError("changed_owner");
@@ -42,7 +53,8 @@ async function prepare(sql: Sql, request: RequestData) {
   const fresh = await fetchMissing(request, owners, pending.slice(0, maxNew));
   const profiles = [], catalog = [], reviews = [];
   const stats = { profilesChecked: teachers.size, missing: pending.length, deferred: pending.length - fresh.length,
-    inserted: fresh.length, published: 0, held: 0, courseLinked: 0, newProfessors: 0 };
+    inserted: fresh.length, published: 0, held: 0, courseLinked: 0, newProfessors: 0,
+    newGrades: 0, gradesDeferred: changes.length - gradeChanges.length };
   if (fresh.length) {
     const affected = [...new Set(fresh.map(r => r.teacher.id))];
     const [stored, professors, courses, relationships] = await sql.transaction([
@@ -80,23 +92,25 @@ async function prepare(sql: Sql, request: RequestData) {
         const link = exception ? { courseId: null, method: exception.method ?? "other_campus_experience" }
           : matchReviewCourse(rating.class, courses as Course[], courseIds, teacher.legacyId);
         const published = publishable(rating);
+        const grade = published ? rmpGrade(rating.grade) : null;
         if (published) {
           stats.published++;
+          if (grade) stats.newGrades++;
           if (link.courseId) stats.courseLinked++;
         } else stats.held++;
-        reviews.push({ id: rating.id, teacher: id, course: link.courseId, code: rating.class, message: rating.comment,
+        reviews.push({ id: rating.id, teacher: id, course: link.courseId, code: rating.class, message: rating.comment, grade,
           again: rating.wouldTakeAgain === "Yes" ? true : rating.wouldTakeAgain === "No" ? false : null,
           posted: postedAt(rating.date), published, doc: rating, fetched: fetchedAt, method: link.method, note: exception?.note ?? null });
       }
     }
   }
   stats.newProfessors = catalog.length;
-  return { catalog, profiles, reviews, stats };
+  return { catalog, profiles, reviews, gradeChanges, stats };
 }
 
 async function commit(sql: Sql, key: string, plan: Awaited<ReturnType<typeof prepare>>, requests: number) {
   // No full-snapshot reconciliation. Everything below commits or rolls back together.
-  const { catalog, profiles, reviews, stats } = plan;
+  const { catalog, profiles, reviews, gradeChanges, stats } = plan;
   const results = await sql.transaction([
     sql.query(`INSERT INTO professors(id,name,titles,legacy_document,source_snapshot,catalog_source)
       SELECT id,name,ARRAY[title],'{}',$1,'external_rmp'
@@ -111,17 +125,22 @@ async function commit(sql: Sql, key: string, plan: Awaited<ReturnType<typeof pre
         WHERE external_review_profiles.professor_id IS NULL AND EXCLUDED.professor_id IS NOT NULL`,
     [key, JSON.stringify(profiles), BC_SCHOOL]),
     sql.query(`INSERT INTO external_reviews
-      (source_review_id,source_teacher_id,course_id,course_code,message,would_take_again,created_at,published,
+      (source_review_id,source_teacher_id,course_id,course_code,message,would_take_again,final_grade,created_at,published,
        source_document,source_snapshot,fetched_at,course_match_method,context_note)
-      SELECT id,teacher,course,code,message,again,posted,published,doc,$1,fetched,method,note
-      FROM jsonb_to_recordset($2::jsonb) AS r(id text,teacher text,course text,code text,message text,again boolean,
+      SELECT id,teacher,course,code,message,again,grade,posted,published,doc,$1,fetched,method,note
+      FROM jsonb_to_recordset($2::jsonb) AS r(id text,teacher text,course text,code text,message text,again boolean,grade text,
         posted timestamptz,published boolean,doc jsonb,fetched timestamptz,method text,note text)`, [key, JSON.stringify(reviews)]),
-    sql.query(`UPDATE migration_runs SET status='verified',completed_at=now(),updated_at=now(),
-      expected_counts=$2::jsonb, verification_manifest=jsonb_build_object('daily',true,'completeSchoolInventory',false,
-        'requests',$3::integer,'sourceCompletedAt',now())
-      WHERE snapshot_id=$1 AND status='importing' RETURNING snapshot_id`, [key, JSON.stringify(stats), requests]),
+    sql.query(`WITH changed AS (${UPDATE_GRADES})
+      UPDATE migration_runs SET status='verified',completed_at=now(),updated_at=now(),
+      expected_counts=$3::jsonb || jsonb_build_object('gradesUpdated',(SELECT count(*) FROM changed)),
+      verification_manifest=jsonb_build_object('daily',true,'completeSchoolInventory',false,
+        'requests',$4::integer,'sourceCompletedAt',now())
+      WHERE snapshot_id=$2 AND status='importing'
+      RETURNING (expected_counts->>'gradesUpdated')::integer AS updated`,
+    [JSON.stringify(gradeChanges), key, JSON.stringify(stats), requests]),
   ]);
   if (!results[3].length) throw new Error("Missing import confirmation");
+  return Number(results[3][0].updated);
 }
 
 export async function runReviewSweep(sql: Sql, client = sourceClient()) {
@@ -129,8 +148,8 @@ export async function runReviewSweep(sql: Sql, client = sourceClient()) {
   if (!key) return { skipped: true } as const;
   try {
     const plan = await prepare(sql, client.request);
-    await commit(sql, key, plan, client.calls());
-    return { skipped: false, ...plan.stats, requests: client.calls() } as const;
+    const gradesUpdated = await commit(sql, key, plan, client.calls());
+    return { skipped: false, ...plan.stats, gradesUpdated, requests: client.calls() } as const;
   } catch (error) {
     const reason = error instanceof SourceError ? error.message : "unexpected";
     // An ambiguous network failure must never downgrade a committed transaction.

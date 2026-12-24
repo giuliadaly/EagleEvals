@@ -28,7 +28,7 @@ last_request = 0.0
 requests = 0
 
 INDEX_QUERY = '''query EagleEvalsSchoolRecovery($schoolID:ID!,$after:String,$text:String!){newSearch{teachers(query:{text:$text,schoolID:$schoolID},first:100,after:$after){resultCount edges{node{id legacyId firstName lastName numRatings department school{id name}}} pageInfo{hasNextPage endCursor}}}}'''
-REVIEWS_QUERY = '''query EagleEvalsFullReviewRecovery($id:ID!,$after:String){node(id:$id){... on Teacher{id legacyId firstName lastName department numRatings school{id name} ratings(first:100,after:$after){edges{node{id legacyId class comment date wouldTakeAgain helpfulRating clarityRating difficultyRating}} pageInfo{hasNextPage endCursor}}}}}'''
+REVIEWS_QUERY = '''query EagleEvalsFullReviewRecovery($id:ID!,$after:String){node(id:$id){... on Teacher{id legacyId firstName lastName department numRatings school{id name} ratings(first:100,after:$after){edges{node{id legacyId class comment date wouldTakeAgain grade helpfulRating clarityRating difficultyRating}} pageInfo{hasNextPage endCursor}}}}}'''
 
 
 class FatalAccessError(Exception): pass

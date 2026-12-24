@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import * as grading from './lib/rmp-grades.mjs';
 
 const school = 'U2Nob29sLTEyMg==';
 const localId = '000000000000000000000001';
@@ -27,7 +28,7 @@ function load(file, dependencies, globals = {}) {
 
 function provider(responses) {
   const requests = [];
-  const api = load('src/data/rmp.ts', { 'server-only': {}, 'next/cache': { unstable_cache: fn => fn } }, {
+  const api = load('src/data/rmp.ts', { 'server-only': {}, 'next/cache': { unstable_cache: fn => fn }, '../../scripts/lib/rmp-grades.mjs': grading }, {
     async fetch(url, options) {
       requests.push({ url, ...JSON.parse(options.body) });
       const data = responses.shift();
@@ -53,13 +54,15 @@ test('RMP identity matching requires BC, an exact unique name and a consistent s
 });
 
 test('RMP pages retain provenance, original course codes, posted dates and false take-again responses', async () => {
-  const api = provider([search([teacher()]), page([review(1), review(2, { class: 'MGTG3177', wouldTakeAgain: null })], true, cursor), search([teacher()]), page([review(3, { wouldTakeAgain: 'Yes' })])]);
+  const api = provider([search([teacher()]), page([review(1, { grade: 'B+' }), review(2, { class: 'MGTG3177', wouldTakeAgain: null })], true, cursor), search([teacher()]), page([review(3, { wouldTakeAgain: 'Yes' })])]);
   const first = await api.getRmpReviews(localId, 'Example Teacher', null, null);
   assert.equal(first.comments[0].id, `rmp:${encode('Rating-1')}`);
   assert.equal(first.comments[0].source, 'ratemyprofessors');
   assert.equal(first.comments[0].sourceUrl, 'https://www.ratemyprofessors.com/professor/123');
   assert.equal(first.comments[0].professorId, localId);
   assert.equal(first.comments[0].wouldTakeAgain, false);
+  assert.equal(first.comments[0].finalGrade, 'B+');
+  assert.equal(first.comments[1].finalGrade, null);
   assert.equal(first.comments[0].semester, null);
   assert.equal(first.comments[0].createdAt, '2025-01-13T04:14:50.000Z');
   assert.equal(first.comments[1].courseCode, 'MGTG3177');
