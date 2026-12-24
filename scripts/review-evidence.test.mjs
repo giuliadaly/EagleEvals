@@ -35,6 +35,48 @@ const { CourseCard, ProfessorCard } = loadTs('src/components/cards.tsx', {
   ...dependencies, '@/data/review-browsing': {}, '@/data/report-validation': {},
 });
 
+const { WrittenReview, RatingRecord } = loadTs('src/components/archive.tsx', {
+  ...dependencies, '@/components/page-parts': {}, './archive.module.css': { default: {} },
+  '@/data/review-browsing': loadTs('src/data/review-browsing.ts'), '@/data/report-validation': { reportHref },
+});
+
+const record = { id: 'example', courseId: 'class', courseCode: 'MATH4426', courseTitle: 'Probability',
+  semester: 'Spring 2025', professorId: 'teacher', professorName: 'Fixture Professor' };
+
+test('written archive keeps the full message, both dates, attribution, context, and actions', () => {
+  const message = 'Long review. '.repeat(70) + '\nFinal sentence.';
+  const comment = { ...record, message, wouldTakeAgain: false, createdAt: '2026-07-04T12:00:00Z',
+    contextNote: 'Section changed', sourceUrl: 'https://example.org/original' };
+  const html = renderToStaticMarkup(createElement(WrittenReview, { comment }));
+  for (const text of [message, 'Taken Spring 2025', 'Posted Jul 4, 2026', 'Would not take again',
+    'MATH4426', 'Probability', 'Fixture Professor', 'Section changed', '/professors/teacher',
+    '/courses/class', comment.sourceUrl, reportHref('review', comment.id)]) assert.ok(html.includes(text), text);
+  const unlinked = renderToStaticMarkup(createElement(WrittenReview, {
+    comment: { ...comment, professorId: 'rmp:123', courseId: null, courseTitle: null, semester: null, wouldTakeAgain: null },
+  }));
+  assert.match(unlinked, /Semester not recorded/);
+  assert.match(unlinked, /MATH4426/);
+  assert.match(unlinked, /comments\?q=Fixture%20Professor/);
+  assert.doesNotMatch(unlinked, /Would .*take again|href="\/courses\//);
+});
+
+test('ratings archive renders all supplied scores in the HTML, including inside collapsed details', () => {
+  const evaluation = { ...record, section: 7, courseOverall: 4.2, instructorOverall: 3,
+    submittedAt: '2026-07-04T12:00:00Z', source: 'eagleevals_anonymous',
+    metrics: [{ label: 'Organization', value: 3.5 }, { label: 'Attendance', value: null }, { label: 'Weekly effort', value: 5 }] };
+  const html = renderToStaticMarkup(createElement(RatingRecord, { evaluation }));
+  for (const text of ['MATH4426', 'Probability', 'Spring 2025 · Section 7', 'Fixture Professor',
+    'New anonymous review', 'Jul 4, 2026', '/courses/class', '/professors/teacher', '/review?course=class&amp;professor=teacher'])
+    assert.ok(html.includes(text), text);
+  assert.match(html, /Course<\/span>.*4\.2.*Instructor<\/span>.*3\.0.*<details.*Organization.*3\.5 \/ 5.*Weekly effort.*5\.0 \/ 5.*<\/details>/);
+  assert.doesNotMatch(html, /Attendance/);
+  const missing = renderToStaticMarkup(createElement(RatingRecord, {
+    evaluation: { ...evaluation, source: 'legacy_eagleeval', submittedAt: null, section: null, courseOverall: null, metrics: [] },
+  }));
+  assert.match(missing, /No rating.*Instructor.*3\.0.*No detailed ratings were provided.*Historical evaluation/);
+  assert.doesNotMatch(missing, /Section |<details/);
+});
+
 test('catalog cards distinguish numerical records, written feedback and true unrated states', () => {
   const baseCourse = { id: 'course', code: 'MATH4426', title: 'Fixture course', subject: 'Mathematics', reviewCount: 22,
     commentCount: 14, courseOverall: 4.1, instructorOverall: 3.9 };

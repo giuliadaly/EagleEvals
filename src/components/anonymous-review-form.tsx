@@ -11,20 +11,54 @@ import { readReviewSubmissionResponse, uncertainSubmissionMessage, type Submissi
 import { trackProductEvent } from "./site-telemetry";
 import { reviewDuration, type ProductEvent } from "@/data/telemetry";
 
+const levels = ["Very low", "Low", "Moderate", "High", "Very high"];
+
 function RatingField({ name, label, hint, required = false }: { name: string; label: string; hint?: string; required?: boolean }) {
+  const [choice, setChoice] = useState("");
   return (
-    <label className="review-rating-field">
-      <span className="block text-sm font-bold text-[var(--navy)]">{label}</span>
-      {hint ? <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{hint}</span> : null}
-      <select name={name} className="form-control mt-3" defaultValue="" required={required}>
-        <option value="" disabled={required}>{required ? "Select 1–5" : "Skip / don’t remember"}</option>
-        <option value="1">1 · Very low</option>
-        <option value="2">2 · Low</option>
-        <option value="3">3 · Moderate</option>
-        <option value="4">4 · High</option>
-        <option value="5">5 · Very high</option>
-      </select>
-    </label>
+    <fieldset className="review-rating-field">
+      <legend>{label}</legend>
+      <div className="rating-choices">
+        {levels.map((level, index) => (
+          <label key={level}>
+            <input type="radio" name={name} value={index + 1} required={required}
+              aria-label={`${index + 1} of 5, ${level}`} onChange={() => setChoice(level)} />
+            <span>
+              {index + 1}
+              <svg viewBox="0 0 59 44" aria-hidden="true">
+                <path d="M42 6 C29 0 7 9 7 24 C7 38 27 44 43 36 C60 26 49 3 29 5 C20 6 15 8 12 12" />
+              </svg>
+            </span>
+          </label>
+        ))}
+        {!required ? (
+          <label className="skip-rating">
+            <input type="radio" name={name} value="" defaultChecked onChange={() => setChoice("")} />
+            <span>Skip</span>
+          </label>
+        ) : null}
+      </div>
+      <span className="rating-level" aria-hidden="true">{choice}</span>
+      {hint ? <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hint}</p> : null}
+    </fieldset>
+  );
+}
+
+function ReviewMessage() {
+  const [length, setLength] = useState(0);
+  return (
+    <div>
+      <label className="block">
+        <span className="form-label">What would you tell a friend?</span>
+        <textarea name="message" className="form-control block resize-y leading-6" minLength={20} maxLength={1000}
+          placeholder="What helped you prepare for the first exam?" required aria-describedby="review-message-hint"
+          onChange={event => setLength(event.target.value.length)} />
+      </label>
+      <div className="mt-2 flex justify-between gap-3 text-xs leading-5 text-[var(--muted)]">
+        <p id="review-message-hint">20–1,000 characters. Leave out private details and links.</p>
+        <span aria-hidden="true" className="whitespace-nowrap tabular-nums">{length} / 1,000</span>
+      </div>
+    </div>
   );
 }
 
@@ -39,6 +73,7 @@ export function AnonymousReviewForm({
 }) {
   const [course, setCourse] = useState(initialCourse);
   const [professor, setProfessor] = useState(initialProfessor);
+  const [editing, setEditing] = useState(!initialCourse || !initialProfessor);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
@@ -136,45 +171,57 @@ export function AnonymousReviewForm({
     <h2 id="review-success-heading" ref={successHeading} tabIndex={-1} className="text-3xl font-bold text-[var(--maroon-deep)]">Your anonymous review is live.</h2>
     <p className="text-base leading-7 text-[var(--ink-soft)]">Thanks for helping the next student. Your ratings and written review are now included for {success.course.code} with {success.professor.name}.</p>
     <div className="flex flex-wrap gap-4"><a className="button-primary" href={`/courses/${success.course.id}#comments`}>View your course’s reviews</a><a className="button-secondary" href={`/professors/${success.professor.id}#comments`}>View professor reviews</a></div>
-    <div className="pt-4"><h3 className="text-xl font-semibold">Have another class in mind?</h3><p className="mt-2 text-sm text-[var(--muted)]">An older class counts, too.</p><button className="button-secondary mt-4" type="button" onClick={() => { setSuccess(null); setCourse(null); setProfessor(null); setError(""); startedAt.current = null; validationReported.current = false; }}>Review another class</button><p className="mt-5 text-sm"><Link href="/contribute" className="underline underline-offset-4">Find another class to pass a little advice on.</Link></p></div>
+    <div className="pt-4"><h3 className="text-xl font-semibold">Have another class in mind?</h3><p className="mt-2 text-sm text-[var(--muted)]">An older class counts, too.</p><button className="button-secondary mt-4" type="button" onClick={() => { setSuccess(null); setEditing(true); setCourse(null); setProfessor(null); setError(""); startedAt.current = null; validationReported.current = false; }}>Review another class</button><p className="mt-5 text-sm"><Link href="/contribute" className="underline underline-offset-4">Find another class to pass a little advice on.</Link></p></div>
   </section>;
 
   return (
-    <form onSubmit={submit} onChangeCapture={() => { startReview(); validationReported.current = false; }} onInvalidCapture={reportValidation} className="review-form space-y-8">
-      <div className="review-form-section">
-        <h2 className="font-serif text-2xl font-bold text-[var(--navy)]">Which class did you take?</h2>
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <CatalogPicker kind="course" label="Course" selected={course} onSelect={setCourse} />
-          <div>
-            {course && suggestions?.courseId === course.id && suggestions.professors.length > 0 && !professor ? <label className="mb-4 block"><span className="form-label">Known professors for {course.primary}</span><select className="form-control" value="" onChange={event => setProfessor(suggestions.professors.find(item => item.id === event.target.value) ?? null)}><option value="">Choose one, or search below</option>{suggestions.professors.map(item => <option key={item.id} value={item.id}>{item.primary}</option>)}</select></label> : null}
-            <CatalogPicker kind="professor" label="Professor" selected={professor} onSelect={setProfessor} />
-            {course && !professor ? <p className="mt-2 text-xs leading-5 text-[var(--muted)]">Someone else taught you? Search for any professor.</p> : null}
+    <form onSubmit={submit} onChangeCapture={() => { startReview(); validationReported.current = false; }} onInvalidCapture={reportValidation} className="review-form space-y-5">
+      <div className="grid gap-4">
+        {!editing && course && professor ? (
+          <div className="selected-class">
+            <div>
+              <strong>{course.primary} · {course.secondary}</strong>
+              <p>{professor.primary}</p>
+            </div>
+            <button type="button" onClick={() => setEditing(true)}>Edit</button>
           </div>
-          <SemesterPicker currentYear={currentYear} />
-        </div>
+        ) : (
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <CatalogPicker kind="course" label="Course" selected={course} onSelect={setCourse} />
+            <div>
+              {course && suggestions?.courseId === course.id && suggestions.professors.length > 0 && !professor ? (
+                <label className="mb-4 block">
+                  <span className="form-label">Known professors for {course.primary}</span>
+                  <select className="form-control" value="" onChange={event => setProfessor(suggestions.professors.find(item => item.id === event.target.value) ?? null)}>
+                    <option value="">Choose one, or search below</option>
+                    {suggestions.professors.map(item => <option key={item.id} value={item.id}>{item.primary}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              <CatalogPicker kind="professor" label="Professor" selected={professor} onSelect={setProfessor} />
+              {course && !professor ? <p className="mt-2 text-xs leading-5 text-[var(--muted)]">Someone else taught you? Search for any professor.</p> : null}
+            </div>
+            {course && professor ? <button type="button" className="finish-edit" onClick={() => setEditing(false)}>Done editing class</button> : null}
+          </div>
+        )}
+        <SemesterPicker currentYear={currentYear} />
       </div>
 
-      <div>
-        <h2 className="font-serif text-2xl font-bold text-[var(--navy)]">How was it?</h2>
-        <div className="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-2">
-          <RatingField name="courseOverall" label="Course overall" required />
-          <RatingField name="instructorOverall" label="Professor overall" required />
-        </div>
+      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <RatingField name="courseOverall" label="Course overall" required />
+        <RatingField name="instructorOverall" label="Professor overall" required />
       </div>
 
-      <div className="review-form-section">
-        <label className="block"><span className="form-label">What would you tell a friend?</span><textarea name="message" className="form-control min-h-32 resize-y leading-6" minLength={20} maxLength={1000} placeholder="A few words about the teaching, workload, or what helped you in this class." required aria-describedby="review-message-hint" /></label>
-        <p id="review-message-hint" className="mt-2 text-xs leading-5 text-[var(--muted)]">20–1,000 characters. Keep it about the class; leave out private information and links.</p>
-      </div>
+      <ReviewMessage />
 
       <details className="review-extra">
-        <summary>Add a few details <span>Optional</span></summary>
+        <summary>Add details <small>Optional</small><span className="fold-mark" aria-hidden="true" /></summary>
         <p className="mt-4 text-sm leading-6 text-[var(--muted)]">Answer anything you remember. It’s fine to leave the rest blank.</p>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <label><span className="form-label">Section number</span><input name="section" className="form-control" type="number" min="1" max="99" placeholder="If you remember" /></label>
           <label><span className="form-label">Would you take this professor again?</span><select name="wouldTakeAgain" className="form-control" defaultValue=""><option value="">Skip / not sure</option><option value="true">Yes</option><option value="false">No</option></select></label>
         </div>
-        <div className="mt-5 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+        <div className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
           <RatingField name="courseOrganization" label="Course organization" />
           <RatingField name="courseChallenge" label="Intellectual challenge" />
           <RatingField name="attendanceNecessary" label="Attendance necessary" />
@@ -183,7 +230,7 @@ export function AnonymousReviewForm({
           <RatingField name="clearExplanations" label="Clear explanations" />
           <RatingField name="availableForHelp" label="Available for help" />
           <RatingField name="stimulatedInterest" label="Stimulated interest" />
-          <RatingField name="weeklyEffort" label="Weekly effort" hint="1 is very light; 5 is very heavy." />
+          <RatingField name="weeklyEffort" label="Weekly effort" hint="1 is very light and 5 is very heavy." />
         </div>
       </details>
 
