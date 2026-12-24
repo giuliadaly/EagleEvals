@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowIcon, BookIcon, PersonIcon } from "@/components/icons";
+import { BookIcon, PersonIcon } from "@/components/icons";
 import { cleanTitle, commentSourceLabel, formatDate, formatEvaluationCount, formatRating, formatReviewAvailability } from "@/data/format";
 import { reviewProfessorHref } from "@/data/review-browsing";
 import type { CourseSummary, EvaluationRecord, MetricValue, ProfessorSummary, StudentComment } from "@/data/types";
@@ -9,34 +9,44 @@ export function RatingBadge({ value, label = "Overall", large = false }: { value
   return <div className={`rating-badge ${large ? "rating-badge-large" : ""}`}><strong>{formatRating(value)}</strong><span>{value === null ? "No rating" : `${label} / 5`}</span></div>;
 }
 
-export function CourseCard({ course, currentSubject = "" }: { course: CourseSummary; currentSubject?: string }) {
-  const context = [course.subject !== currentSubject && course.subject,
-    course.catalogSource === "historical_archive" && "Historical course archive"].filter(Boolean).join(" · ");
+function DirectoryRow({ href, code, title, context, rating, evaluationCount, commentCount }: {
+  href: string;
+  code?: string;
+  title: string;
+  context: string;
+  rating: number | null;
+  evaluationCount: number;
+  commentCount: number;
+}) {
   return (
-    <Link href={`/courses/${course.id}`} className="course-record">
+    <Link href={href} className="catalog-record">
       <div>
-        <span className="catalog-code">{course.code}</span>
-        <h3>{course.title}</h3>
+        {code ? <span className="catalog-code">{code}</span> : null}
+        <h3>{title}</h3>
         {context ? <p className="catalog-context">{context}</p> : null}
       </div>
-      <div className="course-score">
-        <span className="sr-only">Course rating </span>
-        {course.courseOverall === null ? "No rating" : <><strong>{formatRating(course.courseOverall)}</strong> / 5</>}
+      <div className="catalog-score">
+        <span className="sr-only">{code ? "Course rating " : "Instructor rating "}</span>
+        {rating === null ? "No rating" : <><strong>{formatRating(rating)}</strong> / 5</>}
       </div>
-      <p className="course-counts">
-        {formatEvaluationCount(course.reviewCount)} · <span data-empty={course.commentCount === 0}>{formatReviewAvailability(course.commentCount, course.reviewCount, course.courseOverall !== null)}</span>
+      <p className="catalog-counts">
+        {formatEvaluationCount(evaluationCount)} · <span data-empty={commentCount === 0}>{formatReviewAvailability(commentCount, evaluationCount, rating !== null)}</span>
       </p>
     </Link>
   );
 }
 
+export function CourseCard({ course, currentSubject = "" }: { course: CourseSummary; currentSubject?: string }) {
+  const context = [course.subject !== currentSubject && course.subject,
+    course.catalogSource === "historical_archive" && "Historical course archive"].filter(Boolean).join(" · ");
+  return <DirectoryRow href={`/courses/${course.id}`} code={course.code} title={course.title} context={context}
+    rating={course.courseOverall} evaluationCount={course.reviewCount} commentCount={course.commentCount} />;
+}
+
 export function ProfessorCard({ professor }: { professor: ProfessorSummary }) {
-  return (
-    <Link href={`/professors/${professor.id}`} className="catalog-record">
-      <div><h3>{professor.name}</h3><p className="catalog-context">{cleanTitle(professor.titles[0]) ?? "Boston College faculty"}</p><div className="catalog-evidence"><span>{formatEvaluationCount(professor.reviewCount)}</span><span className="written-review-status" data-empty={professor.commentCount === 0}>{formatReviewAvailability(professor.commentCount, professor.reviewCount, professor.instructorOverall !== null)}</span></div></div>
-      <RatingBadge value={professor.instructorOverall} label="Instructor" /><ArrowIcon className="size-4 text-[var(--muted)]" />
-    </Link>
-  );
+  return <DirectoryRow href={`/professors/${professor.id}`} title={professor.name}
+    context={cleanTitle(professor.titles[0]) ?? "Boston College faculty"}
+    rating={professor.instructorOverall} evaluationCount={professor.reviewCount} commentCount={professor.commentCount} />;
 }
 
 export function MetricGrid({ metrics }: { metrics: MetricValue[] }) {

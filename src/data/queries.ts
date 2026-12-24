@@ -204,7 +204,7 @@ async function readCoursesPage(rawQuery: string, rawPage: number, rawSort = "evi
   return { items: rows.map(mapCourse), page, pageSize: PAGE_SIZE, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)), query };
 }
 
-async function readProfessorsPage(rawQuery: string, rawPage: number, rawSort = "evidence", rawMinRating = 0): Promise<PaginatedResult<ProfessorSummary>> {
+async function readProfessorsPage(rawQuery: string, rawPage: number, rawSort = "evidence", rawMinRating = 0, writtenOnly = false): Promise<PaginatedResult<ProfessorSummary>> {
   const query = normalizeCatalogQuery(rawQuery);
   const page = normalizePage(rawPage);
   const offset = (page - 1) * PAGE_SIZE;
@@ -221,15 +221,14 @@ async function readProfessorsPage(rawQuery: string, rawPage: number, rawSort = "
       : sort === "name"
         ? "ORDER BY name ASC"
         : "ORDER BY review_count DESC, name ASC";
+  const where = `WHERE ($1 = '' OR ${catalogMatch('professor')})
+    AND ($3::numeric = 0 OR instructor_overall >= $3::numeric)
+    AND (NOT $4::boolean OR comment_count > 0)`;
+  const parameters = [query, compact, minRating, writtenOnly];
   const [rows, countRows] = (await Promise.all([
-    sql.query(`SELECT * FROM professor_summaries
-      WHERE ($1 = '' OR ${catalogMatch('professor')})
-        AND ($3::numeric = 0 OR instructor_overall >= $3::numeric)
-      ${order}
-      LIMIT $4 OFFSET $5`, [query, compact, minRating, PAGE_SIZE, offset]),
-    sql.query(`SELECT count(*)::integer AS total FROM professor_summaries
-      WHERE ($1 = '' OR ${catalogMatch('professor')})
-        AND ($3::numeric = 0 OR instructor_overall >= $3::numeric)`, [query, compact, minRating]),
+    sql.query(`SELECT * FROM professor_summaries ${where} ${order}, id ASC LIMIT $5 OFFSET $6`,
+      [...parameters, PAGE_SIZE, offset]),
+    sql.query(`SELECT count(*)::integer AS total FROM professor_summaries ${where}`, parameters),
   ])) as [DbRow[], DbRow[]];
 
   const total = asCount(countRows[0]?.total);
@@ -667,8 +666,8 @@ const cachedCourses = publicQuery('courses', readCoursesPage);
 export const getCoursesPage = (query: string, page: number, sort = 'evidence', minRating = 0, subject = '', writtenOnly = false) =>
   cachedCourses(normalizeCatalogQuery(query), normalizePage(page), ['rating', 'instructor', 'name'].includes(sort) ? sort : 'evidence', [4, 4.5].includes(minRating) ? minRating : 0, subject.trim().slice(0, 100), writtenOnly);
 const cachedProfessors = publicQuery('professors', readProfessorsPage);
-export const getProfessorsPage = (query: string, page: number, sort = 'evidence', minRating = 0) =>
-  cachedProfessors(normalizeCatalogQuery(query), normalizePage(page), ['rating', 'course', 'comments', 'name'].includes(sort) ? sort : 'evidence', [4, 4.5].includes(minRating) ? minRating : 0);
+export const getProfessorsPage = (query: string, page: number, sort = 'evidence', minRating = 0, writtenOnly = false) =>
+  cachedProfessors(normalizeCatalogQuery(query), normalizePage(page), ['rating', 'course', 'comments', 'name'].includes(sort) ? sort : 'evidence', [4, 4.5].includes(minRating) ? minRating : 0, writtenOnly);
 const getEvaluationCount = publicQuery('evaluation-count', readEvaluationCount);
 const cachedEvaluations = publicQuery('evaluations', readEvaluationsPage);
 export const getEvaluationsPage = (query: string, page: number) => cachedEvaluations(normalizeQuery(query), normalizePage(page));

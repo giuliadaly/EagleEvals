@@ -103,7 +103,8 @@ try {
     try { await get('/api/search/evidence'); break; }
     catch (error) { if (attempt === 50 || server.exitCode != null) throw error; await new Promise(resolve => setTimeout(resolve, 200)); }
   }
-  const urls = ['/', `/courses/${course}`, `/professors/${professor}`, '/courses', '/professors',
+  const writtenProfessors = '/professors?written=1';
+  const urls = ['/', `/courses/${course}`, `/professors/${professor}`, '/courses', '/professors', writtenProfessors,
     '/comments', '/evaluations', `/courses/${course}/compare`, '/api/search?q=ENGL', '/api/search/evidence',
     `/api/courses/${course}/professors`, '/api/search/catalog/v2'];
   for (const url of urls) await get(url);
@@ -113,6 +114,7 @@ try {
   for (const url of urls) await get(url);
   assert.equal(reads, 0, 'Unchanged repeat visits must not query Postgres');
   console.log(`PASS: ${urls.length} repeated page/API visits caused zero database queries.`);
+  assert.ok((await (await get(writtenProfessors)).text()).includes('No professors match those filters'));
   const payload = { courseId: course, professorId: professor, semester: 'Fall 2001', courseOverall: 4,
     instructorOverall: 5, message: 'Freshness fixture: clear lectures and helpful feedback every week.', firsthandConfirmed: true, guidelinesAccepted: true };
   const response = await fetch(base + '/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -123,6 +125,9 @@ try {
   const evidence = await (await get('/api/search/evidence')).json();
   assert.deepEqual(evidence.courses.find(row => row[0] === course), [course, 1, 1]);
   assert.deepEqual(evidence.professors.find(row => row[0] === professor), [professor, 1, 1]);
+  const filteredHtml = await (await get(writtenProfessors)).text();
+  assert.ok(filteredHtml.includes(`href="/professors/${professor}"`), 'First written review puts professor in filtered results immediately');
+  assert.ok(!filteredHtml.includes(`href="/professors/${otherProfessor}"`), 'Unreviewed professor remains excluded');
   const search = await (await get('/api/search?q=ENGL')).json();
   assert.equal(search.courses.find(row => row.id === course).commentCount, 1);
   const pairs = await (await get(`/api/courses/${course}/professors`)).json();
