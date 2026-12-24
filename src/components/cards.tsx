@@ -9,11 +9,23 @@ export function RatingBadge({ value, label = "Overall", large = false }: { value
   return <div className={`rating-badge ${large ? "rating-badge-large" : ""}`}><strong>{formatRating(value)}</strong><span>{value === null ? "No rating" : `${label} / 5`}</span></div>;
 }
 
-export function CourseCard({ course }: { course: CourseSummary }) {
+export function CourseCard({ course, currentSubject = "" }: { course: CourseSummary; currentSubject?: string }) {
+  const context = [course.subject !== currentSubject && course.subject,
+    course.catalogSource === "historical_archive" && "Historical course archive"].filter(Boolean).join(" · ");
   return (
-    <Link href={`/courses/${course.id}`} className="catalog-record">
-      <div><span className="catalog-code">{course.code}</span><h3>{course.title}</h3><p className="catalog-context">{course.subject}{course.catalogSource === "historical_archive" ? " · Historical course archive" : ""}</p><div className="catalog-evidence"><span>{formatEvaluationCount(course.reviewCount)}</span><span className="written-review-status" data-empty={course.commentCount === 0}>{formatReviewAvailability(course.commentCount, course.reviewCount, course.courseOverall !== null)}</span></div></div>
-      <RatingBadge value={course.courseOverall} label="Course" /><ArrowIcon className="size-4 text-[var(--muted)]" />
+    <Link href={`/courses/${course.id}`} className="course-record">
+      <div>
+        <span className="catalog-code">{course.code}</span>
+        <h3>{course.title}</h3>
+        {context ? <p className="catalog-context">{context}</p> : null}
+      </div>
+      <div className="course-score">
+        <span className="sr-only">Course rating </span>
+        {course.courseOverall === null ? "No rating" : <><strong>{formatRating(course.courseOverall)}</strong> / 5</>}
+      </div>
+      <p className="course-counts">
+        {formatEvaluationCount(course.reviewCount)} · <span data-empty={course.commentCount === 0}>{formatReviewAvailability(course.commentCount, course.reviewCount, course.courseOverall !== null)}</span>
+      </p>
     </Link>
   );
 }

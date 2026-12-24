@@ -44,7 +44,7 @@ test('pagination preserves crawlable page identity and default filters deduplica
 });
 
 test('search and arbitrary filters do not create indexable duplicate collections', () => {
-  for (const params of [{q:'ENGL1010'}, {sort:'rating'}, {min:'4'}, {subject:'unrecognized subject'}]) {
+  for (const params of [{q:'ENGL1010'}, {sort:'rating'}, {min:'4'}, {subject:'unrecognized subject'}, {written:'1'}]) {
     const meta = directoryMetadata('/courses', 'Courses', '', params);
     assert.deepEqual(meta.robots, {index:false,follow:true});
     assert.equal(meta.alternates, undefined, 'do not canonicalize different filtered content to page one');

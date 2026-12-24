@@ -46,14 +46,14 @@ export default async function ProfessorDetailPage({ params }: { params: Promise<
         <Breadcrumbs items={[{ label: "Professors", href: "/professors" }, { label: professor.name }]} />
         <header className={styles.hero} id="decision">
           <div className={styles.identity}>
-            <p className={styles.eyebrow}>Professor profile</p>
+            <p className="sr-only">Professor profile</p>
             <h1>{professor.name}</h1>
             <p className={styles.subtitle}>{titles.length ? titles.join(" · ") : "Boston College faculty"}</p>
             {professor.catalogSource === "external_rmp" ? <p className={styles.caption}>Imported review profile. A current faculty appointment has not been verified.</p> : null}
-            <div className={styles.actions}><SharePage path={`/professors/${professor.id}`} title={professor.name} /><Link href={reportHref("professor", professor.id)}>Suggest a correction</Link></div>
+            <div className={styles.actions}><SharePage path={`/professors/${professor.id}`} title={professor.name} /><Link className={styles.textLink} href={reportHref("professor", professor.id)}>Suggest a correction</Link></div>
           </div>
           <div>
-            <p className={styles.ratingLabel}>Scores from numerical evaluations</p>
+            <p className="sr-only">Scores from numerical evaluations</p>
             <div className={styles.scoreGroup} aria-label="Professor rating summary"><DetailScore value={professor.instructorOverall} label="Instructor" /><DetailScore value={professor.courseOverall} label="Course" /></div>
             <DetailRatingEvidence evaluationCount={professor.reviewCount} writtenCount={professor.commentCount} hasOverallRating={professor.instructorOverall !== null || professor.courseOverall !== null}>Latest term: {evaluations[0]?.semester ?? "Unavailable"}</DetailRatingEvidence>
           </div>

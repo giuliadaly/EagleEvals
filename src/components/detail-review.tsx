@@ -11,12 +11,12 @@ export function DetailReview({ comment, context }: { comment: StudentComment; co
   return <article className={styles.review}>
     <div className={styles.reviewMeta}>
       {href ? <Link href={href}>{label}</Link> : <span>{label}</span>}
-      <time dateTime={comment.createdAt}>Posted {formatDate(comment.createdAt)}</time>
+      <span>{comment.semester ? `Taken ${comment.semester}` : "Semester not recorded"}</span>
     </div>
-    <p className={styles.reviewTerm}>{comment.semester ? `Taken ${comment.semester}` : "Semester not recorded"}</p>
     {comment.contextNote ? <p className={styles.reviewTerm}>{comment.contextNote}</p> : null}
     <p className={styles.reviewMessage}>{comment.message}</p>
     <div className={styles.reviewFoot}>
+      <time dateTime={comment.createdAt}>Posted {formatDate(comment.createdAt)}</time>
       {comment.wouldTakeAgain !== null ? <span className={`${styles.verdict} ${comment.wouldTakeAgain ? styles.positive : styles.negative}`}><span aria-hidden="true">{comment.wouldTakeAgain ? "✓" : "−"}</span>{comment.wouldTakeAgain ? "Would take again" : "Would not take again"}</span> : null}
       {comment.sourceUrl ? <a className={styles.reviewSource} href={comment.sourceUrl} target="_blank" rel="noopener noreferrer">Original review</a> : null}
       <Link className={styles.reviewSource} href={reportHref("review", comment.id)}>Report review</Link>

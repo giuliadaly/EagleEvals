@@ -1,0 +1,30 @@
+.directory { flex: 1; padding-block: 2.5rem 4rem; background: #fcf9f2; }
+.heading, .status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; align-items: center; }
+.heading { margin-bottom: 1.35rem; }
+.heading h1 { font-size: clamp(1.95rem, 4vw, 3rem); line-height: 1.1; font-weight: 700; letter-spacing: -.05em; overflow-wrap: anywhere; }
+.heading a, .empty a, .filters summary { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .5rem; color: var(--maroon-deep); font-size: .875rem; font-weight: 650; }
+.heading a:hover, .empty a, .filters summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+.form { position: relative; }
+.search { display: flex; margin-right: 5rem; background: var(--paper-raised); border: 1px solid var(--line-strong); border-radius: .32rem; }
+.search:has(+ .filters[data-active="true"]) { margin-right: 6.25rem; }
+.search:focus-within { border-color: var(--gold-dark); box-shadow: 0 0 0 3px #c89c3730; }
+.search button { display: grid; place-items: center; min-height: 2.75rem; width: 2.75rem; flex: none; color: var(--maroon-deep); cursor: pointer; }
+.search input { min-width: 0; flex: 1; padding-right: .65rem; font-size: 1rem; }
+.search input::placeholder { color: var(--muted); }
+.filters summary { position: absolute; top: 0; right: 0; gap: .6rem; }
+.options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; padding-block: .9rem .25rem; }
+.status { padding-block: .3rem; font-size: .8rem; color: var(--muted); }
+.status label { display: inline-flex; align-items: center; min-height: 2.75rem; gap: .55rem; font-weight: 550; font-size: .875rem; color: var(--ink); cursor: pointer; }
+.status input { width: 1.05rem; height: 1.05rem; accent-color: var(--maroon-deep); }
+.list { display: grid; border-top: 1px solid var(--line); }
+.empty { padding-block: 3rem; text-align: center; font-weight: 600; }
+@media(min-width:900px) { .list { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 3rem; } }
+@media(max-width:600px) {
+  .directory { padding-block: 1.5rem 2rem; }
+  .heading { margin-bottom: 1rem; }
+  .heading a { order: -1; width: 100%; margin-top: -.6rem; font-size: .8rem; }
+  .search button { width: 2.4rem; }
+  .status { font-size: .75rem; }
+  .status label { font-size: .8rem; }
+  .options { grid-template-columns: minmax(0,1fr); gap: .6rem; }
+}
