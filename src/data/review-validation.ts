@@ -33,7 +33,7 @@ type ValidationResult =
 
 const objectIdPattern = /^[0-9a-f]{24}$/;
 const semesterPattern = /^(Spring|Summer|Fall) (20\d{2})$/;
-const contactOrLinkPattern = /(?:https?:\/\/|www\.|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4})/i;
+export const contactOrLinkPattern = /(?:https?:\/\/|www\.|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4})/i;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

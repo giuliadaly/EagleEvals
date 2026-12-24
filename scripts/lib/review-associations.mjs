@@ -1,8 +1,7 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-
-export const associationEvidence=JSON.parse(readFileSync(new URL('../../database/reference/review-associations.json',import.meta.url),'utf8'));
-export const historicalCourseEvidence=JSON.parse(readFileSync(new URL('../../database/reference/historical-course-codes.json',import.meta.url),'utf8'));
+import associationEvidence from '../../database/reference/review-associations.json' with { type: 'json' };
+import historicalCourseEvidence from '../../database/reference/historical-course-codes.json' with { type: 'json' };
+export { associationEvidence, historicalCourseEvidence };
 export const normalizedName=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
   .replace(/^(?:dr\.?|prof\.?|professor)\s+/,'').replace(/(?:,?\s+)(?:jr\.?|sr\.?|ii|iii|iv)$/,'')
   .replace(/[’'\.\-]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -56,6 +55,7 @@ const onePrefixEdit=(a,b)=>{
  return [...longer].some((_,i)=>longer.slice(0,i)+longer.slice(i+1)===shorter);
 };
 
+/** @param {string[]} knownCourseIds @param {number|null} teacherId */
 export function matchReviewCourse(raw,courses,knownCourseIds=[],teacherId=null){
  const key=normalizedCourse(raw);
  const historical=historicalCourseEvidence.mappings.filter(m=>m.allowedTeacherIds.includes(teacherId)
@@ -90,6 +90,7 @@ export function matchReviewCourse(raw,courses,knownCourseIds=[],teacherId=null){
  return {courseId:null,method:'unmatched'};
 }
 
+/** @returns {{method?:string, note:string}|undefined} */
 export function sourceCourseException(teacher,review){
  return [...associationEvidence.courseExclusions,...historicalCourseEvidence.courseExclusions].find(e=>e.teacherId===teacher.legacyId&&e.reviewId===review.id&&e.class===review.class&&review.comment.includes(e.requiredText));
 }
