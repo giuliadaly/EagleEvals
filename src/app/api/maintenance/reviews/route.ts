@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return response({ error: "Unauthorized" }, 401);
   try {
     const result = await runReviewSweep(database());
-    if (!result.skipped && result.published) {
+    if (!result.skipped && (result.published || result.gradesUpdated)) {
       expireReviewData();
       if (result.newProfessors) expireCatalogData();
     }

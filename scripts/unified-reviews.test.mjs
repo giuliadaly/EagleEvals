@@ -23,7 +23,7 @@ const sourceSnapshots = [
     fetchedAt: '2026-10-14T00:00:00Z', reviews: [sourceReview(1, ' MATH 1004 ', 'Fixture experience for this course.'),
       sourceReview(2, 'UNKNOWN1234', 'Fixture experience with an unknown course.'), sourceReview(3, 'MATH1004', '')] },
   { teacher: teacher(124, 'Unlisted', 'Teacher', 1), pages: 1, complete: true, reportedRatingCount: 1,
-    fetchedAt: '2026-10-14T00:00:00Z', reviews: [sourceReview(4, 'MATH1004', 'Fixture feedback from an unlinked professor.')] },
+    fetchedAt: '2026-10-14T00:00:00Z', reviews: [{...sourceReview(4, 'MATH1004', 'Fixture feedback from an unlinked professor.'),grade:'A-'}] },
 ];
 
 function snapshot(snapshots = sourceSnapshots, id = 'rmp-fixture') {
@@ -89,6 +89,7 @@ test('one database collection preserves every recovered review, including zero-c
   assert.equal(unlinked.courseId, course);
   assert.equal(unlinked.sourceUrl, 'https://www.ratemyprofessors.com/professor/124');
   assert.equal(unlinked.wouldTakeAgain, false);
+  assert.equal(unlinked.finalGrade, 'A-');
   assert.equal((await queries.getCommentsPage('Unlisted Teacher', 1)).total, 1);
   assert.equal((await queries.getCommentsPage('UNKNOWN1234', 1)).total, 1);
   assert.equal(reviewProfessorHref(unlinked), '/comments?q=Unlisted%20Teacher');

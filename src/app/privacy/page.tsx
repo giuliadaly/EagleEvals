@@ -9,6 +9,7 @@ export default function PrivacyPage() {
       <p><strong>Last updated: December 24, 2026.</strong></p>
       <h2>Information on EagleEvals</h2>
       <p>The site displays course information, public faculty details, aggregated rating results, and anonymous written student reviews. Reviews recovered from the original EagleEval are not connected to names, accounts, or other user identifiers.</p>
+      <p>Imported reviews can include a self-reported final grade shared on the original site. These grades appear with the review and do not affect course or professor ratings.</p>
       <h2>Information collected when you visit</h2>
       <p>EagleEvals does not ask for your name, email address, password, or student credentials. The hosting and database providers may process ordinary technical information needed to serve and protect the site, such as an IP address, browser type, request path, timestamp, and security logs.</p>
       <p>EagleEvals uses Vercel Web Analytics to understand aggregate site usage, including page views, daily visitors, popular pages, referral sources, general location, browser, operating system, and device type. Vercel Web Analytics does not use cookies, stores anonymized data, and excludes recognized automated traffic.</p>

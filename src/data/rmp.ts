@@ -1,6 +1,7 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
+import { rmpGrade } from "../../scripts/lib/rmp-grades.mjs";
 import type { RmpReviewsPage, StudentComment } from "./types";
 
 const SCHOOL_ID = "U2Nob29sLTEyMg=="; // Boston College, school 122.
@@ -105,7 +106,7 @@ const REVIEWS_QUERY = `query EagleEvalsReviews($id: ID!, $after: String, $course
   node(id: $id) { ... on Teacher {
     id legacyId firstName lastName school { id } numRatings
     ratings(first: ${PAGE_SIZE}, after: $after, courseFilter: $course) {
-      edges { node { id class comment date wouldTakeAgain } }
+      edges { node { id class comment date wouldTakeAgain grade } }
       pageInfo { hasNextPage endCursor }
     }
   } }
@@ -136,7 +137,7 @@ const readPage = unstable_cache(async (teacher: Teacher, cursor: string | null, 
     throw new RmpUnavailableError("invalid_cursor");
   }
   const ids = new Set<string>();
-  const comments: Pick<StudentComment, "id" | "message" | "createdAt" | "wouldTakeAgain" | "courseCode">[] = [];
+  const comments: Pick<StudentComment, "id" | "message" | "createdAt" | "wouldTakeAgain" | "courseCode" | "finalGrade">[] = [];
   for (const edge of ratings.edges) {
     const review = record(record(edge).node);
     const date = rmpDate(review.date);
@@ -147,10 +148,11 @@ const readPage = unstable_cache(async (teacher: Teacher, cursor: string | null, 
     if (courseCode && normalizeRmpCourse(rawCourse ?? "") !== normalizeRmpCourse(courseCode)) throw new RmpUnavailableError("wrong_course");
     if (!review.comment.trim()) continue; // A numerical rating need not contain text.
     comments.push({ id: `rmp:${review.id}`, message: review.comment, createdAt: date, courseCode: rawCourse,
+      finalGrade: rmpGrade(review.grade),
       wouldTakeAgain: review.wouldTakeAgain === "Yes" ? true : review.wouldTakeAgain === "No" ? false : null });
   }
   return { comments, hasNextPage, endCursor: hasNextPage ? endCursor : null, ratingCount: Number(node.numRatings) };
-}, ["rmp-reviews-v1"], { revalidate: 900 });
+}, ["rmp-reviews-v2"], { revalidate: 900 });
 
 export async function getRmpReviews(professorId: string, professorName: string, course: { id: string; code: string } | null, cursor: string | null): Promise<RmpReviewsPage> {
   const match = await findTeacher(professorId, professorName);

@@ -43,8 +43,10 @@ and search counts use that same collection. Visitors do not trigger a separate
 provider crawl. Numerical evaluation averages still use only `reviews`.
 
 The [nightly BC sweep](DATABASE.md#nightly-bc-review-sweep) adds new external
-reviews only. It expires review data after publishing and catalog data when
-creating archive professors. Source edits and removals still require the
+reviews and syncs self-reported final grades on matched public reviews.
+It expires review data after publishing or changing grades, including when
+a grade is withdrawn, and catalog data when creating archive professors.
+Review text edits and review removals still require the
 separate, manually verified full import. The full recovery
 command queries every BC profile, including those reporting zero ratings, and
 follows cursors to exhaustion. Imported IDs, text, dates, class codes and raw

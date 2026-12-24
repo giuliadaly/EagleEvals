@@ -1,3 +1,4 @@
+import { rmpGrade } from './rmp-grades.mjs';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -92,7 +93,7 @@ export function prepareRmpImport(snapshot, professors, courses, context = {}) {
         if (courseMatch.method === 'source_course_conflict') coverage.conflictingCourseLabels++;
       }
       reviews.push({ source_review_id: r.id, source_teacher_id: p.id, course_id: courseId, course_code: rawCourse,
-        message: r.comment, would_take_again: r.wouldTakeAgain === 'Yes' ? true : r.wouldTakeAgain === 'No' ? false : null,
+        message: r.comment, final_grade: written ? rmpGrade(r.grade) : null, would_take_again: r.wouldTakeAgain === 'Yes' ? true : r.wouldTakeAgain === 'No' ? false : null,
         created_at: postedAt(r.date), source_document: r, fetched_at: saved.fetchedAt,
         course_match_method: courseMatch.method, context_note: exception?.note ?? null });
     }
@@ -111,10 +112,12 @@ export const UPSERT_PROFILES = `INSERT INTO external_review_profiles
     source_document=EXCLUDED.source_document,source_snapshot=EXCLUDED.source_snapshot,fetched_at=EXCLUDED.fetched_at`;
 
 export const UPSERT_REVIEWS = `INSERT INTO external_reviews
-  (source_review_id,source_teacher_id,course_id,course_code,message,would_take_again,created_at,source_document,source_snapshot,fetched_at,published,course_match_method,context_note)
-  SELECT source_review_id,source_teacher_id,course_id,course_code,message,would_take_again,created_at,source_document,$2,fetched_at,false,course_match_method,context_note
+  (source_review_id,source_teacher_id,course_id,course_code,message,would_take_again,final_grade,created_at,source_document,source_snapshot,fetched_at,published,course_match_method,context_note)
+  SELECT source_review_id,source_teacher_id,course_id,course_code,message,would_take_again,final_grade,created_at,source_document,$2,fetched_at,false,course_match_method,context_note
   FROM jsonb_to_recordset($1::jsonb) AS x(source_review_id text,source_teacher_id text,course_id text,course_code text,message text,
-    would_take_again boolean,created_at timestamptz,source_document jsonb,fetched_at timestamptz,course_match_method text,context_note text)
+    would_take_again boolean,final_grade text,created_at timestamptz,source_document jsonb,fetched_at timestamptz,course_match_method text,context_note text)
   ON CONFLICT(source_review_id) DO UPDATE SET source_teacher_id=EXCLUDED.source_teacher_id,course_id=EXCLUDED.course_id,
+    final_grade=CASE WHEN EXCLUDED.source_document ? 'grade' OR external_reviews.source_teacher_id<>EXCLUDED.source_teacher_id
+      THEN EXCLUDED.final_grade ELSE external_reviews.final_grade END,
     course_code=EXCLUDED.course_code,message=EXCLUDED.message,would_take_again=EXCLUDED.would_take_again,created_at=EXCLUDED.created_at,
     source_document=EXCLUDED.source_document,source_snapshot=EXCLUDED.source_snapshot,fetched_at=EXCLUDED.fetched_at,course_match_method=EXCLUDED.course_match_method,context_note=EXCLUDED.context_note`;
