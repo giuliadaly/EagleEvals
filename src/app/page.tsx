@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { formatCount } from "@/data/format";
 import { getSiteStats } from "@/data/queries";
 import { browseSubjectGroups, serializeJsonLd } from "@/data/seo";
+import { ReviewNote, SubjectGroup } from "./subject-browse";
 import styles from "./home.module.css";
 
 export const revalidate = 3600;
@@ -45,32 +46,23 @@ export default async function Home() {
         </section>
         <section className={`page-shell ${styles.start}`} aria-labelledby="browse-heading">
           <div className={styles.browseHeading}>
-            <div>
-              <p className={styles.sectionLabel}>Find your next class</p>
-              <h2 id="browse-heading">Start with a subject.</h2>
-            </div>
+            <h2 id="browse-heading">Start with a subject.</h2>
             <Link href="/courses" className={styles.allCourses}>Browse all courses<ChevronIcon /></Link>
           </div>
           <nav className={styles.subjects} aria-label="Browse courses by subject">
-            {browseSubjectGroups.map(group => <div className={styles.subjectGroup} key={group.name}>
-              <h3>{group.name}</h3>
-              <ul>
+            {browseSubjectGroups.map((group, index) =>
+              <SubjectGroup key={group.name} name={group.name} initiallyOpen={index === 0}>
                 {group.subjects.map(subject => <li key={subject}>
-                  <Link href={`/courses?subject=${encodeURIComponent(subject)}`} prefetch={false}>
-                    <span>{subject}</span><ChevronIcon />
-                  </Link>
+                  <Link href={`/courses?subject=${encodeURIComponent(subject)}`} prefetch={false}>{subject}</Link>
                 </li>)}
-              </ul>
-            </div>)}
+              </SubjectGroup>
+            )}
           </nav>
           <div className={styles.browseLinks}>
             <span>Have a professor in mind?</span>
             <Link href="/professors">Find a professor</Link>
           </div>
-          <aside className={styles.note} aria-label="Pass on a little advice">
-            <p>Someone’s about to take that class.</p>
-            <div><Link href="/review">Pass on a little advice</Link><small>Your review is anonymous.</small></div>
-          </aside>
+          <ReviewNote />
         </section>
       </main>
       <SiteFooter />

@@ -62,11 +62,11 @@ export default async function CourseDetailPage({ params, searchParams }: { param
             <div className={styles.actions}>
               {instructors.length >= 2 ? <Link className={styles.textLink} href={`/courses/${course.id}/compare`}>Compare professors <ChevronIcon /></Link> : null}
               <SharePage path={`/courses/${course.id}`} title={`${course.code}: ${course.title}`} />
-              <Link href={reportHref("course", course.id)}>Suggest a correction</Link>
+              <Link className={styles.textLink} href={reportHref("course", course.id)}>Suggest a correction</Link>
             </div>
           </div>
           <div>
-            <p className={styles.ratingLabel}>Scores from numerical evaluations</p>
+            <p className="sr-only">Scores from numerical evaluations</p>
             <DetailScore value={course.courseOverall} label="Course rating" precision={1} />
             <DetailRatingEvidence evaluationCount={course.reviewCount} writtenCount={course.commentCount} hasOverallRating={course.courseOverall !== null}>Across {formatCount(instructors.length)} instructor{instructors.length === 1 ? "" : "s"}</DetailRatingEvidence>
           </div>

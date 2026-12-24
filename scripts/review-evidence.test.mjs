@@ -4,6 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createElement } from 'react';
+import * as react from 'react';
+import { reportHref } from '../src/data/report-validation.ts';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -75,6 +77,47 @@ test('detail evidence explains score basis without treating every record as an a
   assert.doesNotMatch(render(false), /Ratings only/);
   assert.equal(format.formatEvaluationCount(1), '1 numerical evaluation');
   assert.equal(format.formatWrittenReviewCount(1), '1 written review');
+});
+
+test('course and professor pages keep full reviews, attribution, terms and actions at every list size', () => {
+  const components = { ...dependencies, react, './detail-page.module.css': { default: {} },
+    '@/data/review-browsing': loadTs('src/data/review-browsing.ts'), '@/data/report-validation': { reportHref } };
+  const { DetailReviews } = loadTs('src/components/detail-reviews.tsx', {
+    ...components, '@/components/detail-review': loadTs('src/components/detail-review.tsx', components),
+  });
+  const examples = Array.from({length: 7}, (_, i) => ({
+    id: 'comment-' + i, message: 'Full text '.repeat(120) + 'last line ' + i, professorId: 'abc', professorName: 'Professor Example',
+    courseId: 'def', courseCode: 'MATH4426', courseTitle: 'Probability', semester: i ? 'Fall 2025' : null,
+    createdAt: '2026-04-19', wouldTakeAgain: Boolean(i), sourceUrl: 'https://example.org/reviews/' + i, contextNote: 'Context ' + i,
+  }));
+  for (const context of ['course', 'professor']) {
+    const render = count => renderToStaticMarkup(createElement(DetailReviews, {
+      context, comments: examples.slice(0, count), reviewHref: '/review?test=1',
+      archiveHref: '/comments?q=test', instructors: [{id:'abc', name:'Professor Example'}],
+    }));
+    assert.doesNotMatch(render(0), /<select|type="search"/);
+    assert.match(render(0), /No written reviews yet/);
+    assert.match(render(1), /1 written review</);
+    assert.match(render(2), /Search these reviews/);
+    assert.doesNotMatch(render(2), /<details[^>]+open=/);
+    const markup = render(7);
+    assert.match(markup, /<details[^>]+open=/);
+    assert.match(markup, /Read 2 more reviews/);
+    assert.match(markup, /Posted Apr 19, 2026/);
+    assert.match(markup, /Taken Fall 2025/);
+    assert.match(markup, /Semester not recorded/);
+    assert.match(markup, /Would take again/);
+    assert.match(markup, /Would not take again/);
+    assert.match(markup, /Browse the review archive/);
+    assert.match(markup, /Write a review/);
+    assert.ok(markup.includes(context === 'course' ? '/professors/abc' : '/courses/def'));
+    for (const comment of examples) {
+      assert.equal(markup.split(comment.message).length, 2, 'one full copy, including expanded reviews');
+      assert.ok(markup.includes(comment.contextNote));
+      assert.ok(markup.includes(comment.sourceUrl));
+      assert.ok(markup.includes(reportHref('review', comment.id)));
+    }
+  }
 });
 
 test('comparison uses the same numerical and written distinctions for each selected pairing', async () => {

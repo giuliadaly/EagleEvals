@@ -15,9 +15,16 @@ export function DetailScore({ value, label, precision = 2 }: { value: number | n
 
 export function DetailRatingEvidence({ evaluationCount, writtenCount, hasOverallRating, children }: { evaluationCount: number; writtenCount: number; hasOverallRating: boolean; children?: ReactNode }) {
   return <>
-    <p className={styles.evidence}>{formatEvaluationCount(evaluationCount)}{children ? <><br />{children}</> : null}</p>
-    <a className={styles.reviewAvailability} data-empty={writtenCount === 0} href="#comments">{formatReviewAvailability(writtenCount, evaluationCount, hasOverallRating)} <ChevronIcon direction="down" /></a>
-    <p className={styles.ratingExplanation}>Scores average answered numerical ratings. Older evaluation records may summarize whole sections and have no written comment. Written reviews are counted separately. <Link href="/about#ratings">How scores work</Link></p>
+    <div className={styles.evidence}>
+      <details>
+        <summary>{formatEvaluationCount(evaluationCount)}<span className="fold-mark" aria-hidden="true" /></summary>
+        <p className={styles.ratingExplanation}>Scores average answered numerical ratings. Older evaluation records may summarize whole sections and have no written comment. Written reviews are counted separately. <Link href="/about#ratings">How scores work</Link></p>
+      </details>
+      {children ? <p>{children}</p> : null}
+    </div>
+    <a className={styles.reviewAvailability} href="#comments" data-ratings-only={writtenCount === 0 && evaluationCount > 0}>
+      {formatReviewAvailability(writtenCount, evaluationCount, hasOverallRating)} <ChevronIcon direction="down" />
+    </a>
   </>;
 }
 

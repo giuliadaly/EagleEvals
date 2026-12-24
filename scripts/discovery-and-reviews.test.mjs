@@ -161,6 +161,26 @@ test('search and real submission queries preserve course context and old reviews
   // Reapplying migrations preserves the old comment and the new semester link.
   await applyMigrations(sql, path.join(process.cwd(), 'database/migrations'));
   assert.equal((await pg.query("SELECT review_id FROM student_comments WHERE id = 'legacy'")).rows[0].review_id, null);
+
+  // Place a course with no comments before a page of courses with written feedback.
+  await pg.query(`INSERT INTO courses (id, code, title, subject, description, legacy_document, source_snapshot)
+    SELECT lpad(to_hex(2000+n), 24, '0'), 'TEST' || (1000+n), 'Example ' || n, 'Fixture', 'Fixture course', '{}', 'test'
+    FROM generate_series(0,25) n`);
+  await pg.query(`INSERT INTO student_comments (id, course_id, professor_id, message, source)
+    SELECT 'entry-' || n, lpad(to_hex(2000+n), 24, '0'), $1, 'Written feedback ' || n, 'legacy_eagleeval'
+    FROM generate_series(1,25) n`, [otherProfessor]);
+  const filtered = await queries.getCoursesPage('', 1, 'name', 0, 'Fixture', true);
+  assert.equal(filtered.total, 25);
+  assert.equal(filtered.totalPages, 2);
+  assert.equal(filtered.items.length, 24);
+  assert.equal(filtered.items[0].code, 'TEST1001');
+  assert.ok(filtered.items.every(item => item.commentCount === 1 && !item.reviewCount));
+  const last = await queries.getCoursesPage('', 2, 'name', 0, 'Fixture', true);
+  assert.equal(last.items.length, 1);
+  assert.equal(last.items[0].code, 'TEST1025');
+  assert.equal((await queries.getCoursesPage('', 1, 'name', 0, 'Fixture')).total, 26);
+  assert.equal((await queries.getCoursesPage('TEST 1000', 1, 'rating', 0, 'Fixture', true)).total, 0);
+  assert.equal((await queries.getCoursesPage('', 1, 'rating', 4, 'English', true)).total, 1);
 });
 
 test('review filtering retains unknown terms and separates class recency from posting recency', () => {
