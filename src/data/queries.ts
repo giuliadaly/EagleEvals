@@ -241,6 +241,7 @@ function mapComment(row: DbRow): StudentComment {
   return {
     id: String(row.id),
     message: String(row.message),
+    finalGrade: row.final_grade == null ? null : String(row.final_grade),
     wouldTakeAgain: row.would_take_again == null ? null : Boolean(row.would_take_again),
     createdAt: new Date(String(row.created_at)).toISOString(),
     semester: row.review_semester ? String(row.review_semester) : null,
@@ -352,7 +353,7 @@ async function readCommentsPage(rawQuery: string, rawPage: number): Promise<Pagi
   const offset = (page - 1) * EVALUATION_PAGE_SIZE;
   const sql = readDatabase('comments');
   const select = `
-    SELECT sc.id, sc.message, sc.would_take_again, sc.created_at, sc.source, sc.review_semester,
+    SELECT sc.id, sc.message, sc.would_take_again, sc.final_grade, sc.created_at, sc.source, sc.review_semester,
       sc.professor_id, sc.professor_name, sc.course_id, sc.course_code, sc.course_title,
       sc.source_url, sc.source_professor_id, sc.context_note
     FROM public_written_reviews sc
@@ -447,7 +448,7 @@ const readCourseDetail = async (id: string): Promise<CourseDetail | null> => {
       ORDER BY review_count DESC, p.name ASC
     `,
     sql`
-      SELECT sc.id, sc.message, sc.would_take_again, sc.created_at, sc.source, sc.review_semester,
+      SELECT sc.id, sc.message, sc.would_take_again, sc.final_grade, sc.created_at, sc.source, sc.review_semester,
         sc.professor_id, sc.professor_name, sc.course_id, sc.course_code, sc.course_title,
         sc.source_url, sc.source_professor_id, sc.context_note
       FROM public_written_reviews sc
@@ -543,7 +544,7 @@ const readProfessorDetail = async (id: string): Promise<ProfessorDetail | null> 
       ORDER BY review_count DESC, c.code ASC
     `,
     sql`
-      SELECT sc.id, sc.message, sc.would_take_again, sc.created_at, sc.source, sc.review_semester,
+      SELECT sc.id, sc.message, sc.would_take_again, sc.final_grade, sc.created_at, sc.source, sc.review_semester,
         sc.professor_id, sc.professor_name, sc.course_id, sc.course_code, sc.course_title,
         sc.source_url, sc.source_professor_id, sc.context_note
       FROM public_written_reviews sc

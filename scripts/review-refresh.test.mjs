@@ -93,7 +93,7 @@ test('full backup uses one read-only snapshot, includes private reports, and res
   const restored = await restorePrivateDatabaseBackup(loaded);
   t.after(() => restored.pg.close());
   assert.equal((await restored.sql.query('SELECT message FROM student_comments'))[0].message, 'An untouched native comment.');
-  assert.equal((await restored.sql.query('SELECT count(*)::integer AS n FROM schema_migrations'))[0].n, 8);
+  assert.equal((await restored.sql.query('SELECT count(*)::integer AS n FROM schema_migrations'))[0].n, 9);
   await chmod(saved.backupPath, 0o644);
   await assert.rejects(loadPrivateDatabaseBackup(saved.backupPath), /permissions must be private/);
   await chmod(saved.backupPath, 0o600);
@@ -119,7 +119,7 @@ test('old-schema backup omits new columns on restore and preserves old migration
   assert.equal(row.catalog_source, 'legacy_eagleeval');
   assert.deepEqual(row.search_names, []);
   assert.deepEqual(row.legacy_document, { original: 'Untouched professor source.' });
-  assert.equal((await restored.sql.query('SELECT count(*)::integer AS n FROM schema_migrations'))[0].n, 8);
+  assert.equal((await restored.sql.query('SELECT count(*)::integer AS n FROM schema_migrations'))[0].n, 9);
 });
 
 test('isolated refresh preserves native data and blocks dropped source coverage before staging', async t => {

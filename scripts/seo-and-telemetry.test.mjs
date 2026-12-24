@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { directoryMetadata, breadcrumbData, serializeJsonLd } from '../src/data/seo.ts';
 import { telemetryUrl, redactTelemetry, reviewDuration, productEventData } from '../src/data/telemetry.ts';
+import { reviewGrades } from '../src/data/review-validation.ts';
 import { readReviewSubmissionResponse, uncertainSubmissionMessage } from '../src/data/review-submission-response.ts';
 
 const id = '65c4299149939741c6777cc2';
@@ -101,15 +102,16 @@ test('real form handlers count starts once, report failures, and only count conf
   const events=[];
   const state=initial=>{const n=cursor++;if(!(n in cells))cells[n]=initial;return [cells[n],value=>{cells[n]=value;}];};
   const react={useState:state,useRef:initial=>state({current:initial})[0],useId:()=>':id:',useEffect(){}};
-  const fields={semester:'Fall 2026',courseOverall:'5',instructorOverall:'4',message:'Private draft written only for a mocked request.',reviewConfirmed:'on'};
+  let submitted;
+  const fields={finalGrade:'B+',semester:'Fall 2026',courseOverall:'5',instructorOverall:'4',message:'Private draft written only for a mocked request.',reviewConfirmed:'on'};
   const {AnonymousReviewForm}=loadComponent('src/components/anonymous-review-form.tsx', {
     react,'react/jsx-runtime':jsx,'next/link':{},'./semester-picker':{},'./use-catalog-search':{refreshSearchEvidence(){}},'next/navigation':{useRouter:()=>({refresh(){}})},
-    './catalog-picker':{}, '@/data/review-submission-response':{readReviewSubmissionResponse,uncertainSubmissionMessage},
+    './catalog-picker':{}, '@/data/review-validation':{reviewGrades}, '@/data/review-submission-response':{readReviewSubmissionResponse,uncertainSubmissionMessage},
     './site-telemetry':{trackProductEvent:event=>events.push(JSON.parse(JSON.stringify(event)))},
     '@/data/telemetry':{reviewDuration}
   }, {
     performance:{now:()=>clock}, FormData:class {get(key){return fields[key]??null;}},
-    fetch:async()=>{posts++; if(offline)throw new Error('offline');return {ok:status===201,status,json:async()=>({message:'server message',course:{id,code:'ENGL1010',title:'Fixture course'},professor:{id,name:'Fixture'}})};}
+    fetch:async(_url,options)=>{submitted=JSON.parse(options.body);posts++; if(offline)throw new Error('offline');return {ok:status===201,status,json:async()=>({message:'server message',course:{id,code:'ENGL1010',title:'Fixture course'},professor:{id,name:'Fixture'}})};}
   });
   const selection={id,primary:'Fixture',secondary:'Fixture'};
   const render=()=>{cursor=0;return AnonymousReviewForm({initialCourse:selection,initialProfessor:selection,currentYear:2026});};
@@ -126,5 +128,7 @@ test('real form handlers count starts once, report failures, and only count conf
   assert.deepEqual(events.at(-1),{name:'review_submitted',duration:'1_to_2_min'});
   assert.equal(events.filter(e=>e.name==='review_started').length,1);
   assert.ok(!JSON.stringify(events).includes(id));assert.ok(!JSON.stringify(events).includes('Private draft'));
+  assert.equal(submitted.finalGrade,'B+');
+  assert.ok(!JSON.stringify(events).includes('B+'));
   assert.equal(render().type,'section');
 });

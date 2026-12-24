@@ -64,8 +64,11 @@ see the [privacy policy](https://eagleevals.com/privacy).
 
 A new review requires a course, professor, semester, two overall ratings, a short
 comment, and confirmation of first-hand experience and the guidelines. Section,
-take-again preference, and nine detailed ratings are optional. Missing details
-are stored as SQL `NULL` and excluded from category averages.
+final grade, take-again preference, and nine detailed ratings are optional.
+Missing details are stored as SQL `NULL` and excluded from category averages.
+Students can choose to publish a self-reported final grade with their written
+comment. Grades are excluded from rating calculations, submission fingerprints,
+and analytics.
 
 ## Compatibility migrations
 
@@ -76,6 +79,9 @@ are stored as SQL `NULL` and excluded from category averages.
   submission. `scripts/link-review-context.mjs` applies that additive migration
   with a five-second lock timeout. Historical comments stay unlinked and show
   “Semester not recorded”; never infer a class semester from the posting date.
+- `009_optional_review_grade.sql` adds nullable `student_comments.final_grade`
+  and appends it to `public_written_reviews`. Existing and external reviews
+  keep a null grade. Older clients can still submit without this field.
 
 Apply the required migrations to each target database before deploying code
 that depends on them. The general schema command includes all versioned migrations.

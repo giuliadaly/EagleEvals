@@ -28,6 +28,10 @@ export function formatRating(value: number | null): string {
   return value === null ? "—" : value.toFixed(1);
 }
 
+export function formatReviewGrade(grade: string): string {
+  return `Final grade ${grade === "P" ? "Pass" : grade} (self-reported)`;
+}
+
 export function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",

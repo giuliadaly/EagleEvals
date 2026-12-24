@@ -82,6 +82,7 @@ export type ProfessorEvaluationRow = {
 };
 
 export type StudentComment = {
+  finalGrade?: string | null;
   semester: string | null;
   id: string;
   message: string;

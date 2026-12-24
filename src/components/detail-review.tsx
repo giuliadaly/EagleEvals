@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDate } from "@/data/format";
+import { formatDate, formatReviewGrade } from "@/data/format";
 import { reviewProfessorHref } from "@/data/review-browsing";
 import type { StudentComment } from "@/data/types";
 import { reportHref } from "@/data/report-validation";
@@ -17,6 +17,7 @@ export function DetailReview({ comment, context }: { comment: StudentComment; co
     <p className={styles.reviewMessage}>{comment.message}</p>
     <div className={styles.reviewFoot}>
       <time dateTime={comment.createdAt}>Posted {formatDate(comment.createdAt)}</time>
+      {comment.finalGrade ? <span>{formatReviewGrade(comment.finalGrade)}</span> : null}
       {comment.wouldTakeAgain !== null ? <span className={`${styles.verdict} ${comment.wouldTakeAgain ? styles.positive : styles.negative}`}><span aria-hidden="true">{comment.wouldTakeAgain ? "✓" : "−"}</span>{comment.wouldTakeAgain ? "Would take again" : "Would not take again"}</span> : null}
       {comment.sourceUrl ? <a className={styles.reviewSource} href={comment.sourceUrl} target="_blank" rel="noopener noreferrer">Original review</a> : null}
       <Link className={styles.reviewSource} href={reportHref("review", comment.id)}>Report review</Link>

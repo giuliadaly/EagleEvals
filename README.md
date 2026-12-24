@@ -21,7 +21,7 @@ No account needed. Not affiliated with or operated by Boston College.
 - Read student reviews alongside numerical ratings, weekly effort on a 1–5 scale, and semester history.
 - Compare two or three professors for the same course.
 - Search written reviews for exam tips and other details, filter by professor or course, and sort by posting date or known semester.
-- Leave an anonymous review with two overall ratings and a short comment; detailed ratings are optional.
+- Leave an anonymous review with two overall ratings and a short comment. Sharing a final grade or detailed ratings is optional.
 - Share course and professor pages with their own branded previews.
 - Report a review or request a correction through a private, anonymous form.
 

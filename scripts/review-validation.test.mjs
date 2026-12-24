@@ -62,13 +62,27 @@ const optionalRatings = reviewRatingFields.filter(field => !['courseOverall', 'i
 
 test('accepts a short review and preserves unanswered details as null', () => {
   for (const blank of [undefined, null, '', '  ']) {
-    const input = { ...minimal, section: blank, wouldTakeAgain: blank };
+    const input = { ...minimal, section: blank, finalGrade: blank, wouldTakeAgain: blank };
     for (const field of optionalRatings) input[field] = blank;
     const result = validateReviewSubmission(input, 2026);
     assert.equal(result.ok, true);
     assert.equal(result.data.section, null);
+    assert.equal(result.data.finalGrade, null);
     assert.equal(result.data.wouldTakeAgain, null);
     for (const field of optionalRatings) assert.equal(result.data[field], null);
+  }
+});
+
+test('final grades accept only the offered values and never contribute a rating', () => {
+  for (const grade of ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F', 'P']) {
+    const result = validateReviewSubmission({ ...minimal, finalGrade: grade }, 2026);
+    assert.equal(result.ok, true);
+    assert.equal(result.data.finalGrade, grade);
+    assert.equal(result.data.courseOverall, 4);
+    assert.equal(result.data.instructorOverall, 5);
+  }
+  for (const grade of ['A+', '84%', 'My name', 'a@example.org', 2, false, ['A'], {}]) {
+    assert.equal(validateReviewSubmission({ ...minimal, finalGrade: grade }, 2026).ok, false);
   }
 });
 

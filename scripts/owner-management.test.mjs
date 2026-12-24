@@ -80,7 +80,7 @@ test('association overrides apply before aliases, preserve every source field, u
   const before=await sources(sql);
   const external=(await dal.getOwnerReviewLookup({reviewId:'rmp:Rating-A'})).reviews[0];
   const originalColumns=(await sql.query("SELECT column_name FROM information_schema.columns WHERE table_name='public_written_reviews' ORDER BY ordinal_position")).map(row=>row.column_name);
-  assert.deepEqual(originalColumns,['id','message','would_take_again','created_at','source','review_semester','professor_id','professor_name','course_id','course_code','course_title','source_url','source_professor_id','published','context_note']);
+  assert.deepEqual(originalColumns,['id','message','would_take_again','created_at','source','review_semester','professor_id','professor_name','course_id','course_code','course_title','source_url','source_professor_id','published','context_note','final_grade']);
   assert.equal((await dal.getOwnerOverview()).unmatchedReviews,1);
   const input=correction(external,{professorId:id(5)});
   const response=await dal.correctOwnerReviewAssociation(input,owner);
