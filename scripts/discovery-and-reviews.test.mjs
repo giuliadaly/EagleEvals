@@ -74,12 +74,16 @@ test('search and real submission queries preserve course context and old reviews
   const payload = { courseId: course, professorId: professor, semester: 'Fall 2001', courseOverall: 4,
     instructorOverall: 5, message: 'Clear lectures with useful written feedback on every assignment.', firsthandConfirmed: true, guidelinesAccepted: true };
   const submit = data => route.POST(new Request('http://localhost/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }));
-  const response = await submit(payload);
+  assert.equal((await submit({ ...payload, finalGrade: '98 percent' })).status, 400);
+  const response = await submit({ ...payload, finalGrade: 'B+' });
   assert.equal(response.status, 201);
   const published = await response.json();
-  const linked = (await pg.query(`SELECT r.semester, r.section, sc.would_take_again FROM student_comments sc JOIN reviews r ON r.id = sc.review_id WHERE r.id = $1`, [published.reviewId])).rows;
+  const linked = (await pg.query(`SELECT r.semester, r.section, sc.would_take_again, sc.final_grade FROM student_comments sc JOIN reviews r ON r.id = sc.review_id WHERE r.id = $1`, [published.reviewId])).rows;
   assert.equal(linked[0].semester, 'Fall 2001');
   assert.equal(linked[0].section, null);
+  assert.equal(linked[0].final_grade, 'B+');
+  assert.ok(!('finalGrade' in published));
+  await assert.rejects(pg.query("UPDATE student_comments SET final_grade='A+' WHERE review_id=$1", [published.reviewId]), error => error.code === '23514');
   assert.equal(linked[0].would_take_again, null);
   assert.equal((await submit(payload)).status, 409);
   assert.equal((await pg.query('SELECT count(*) FROM student_comments')).rows[0].count, 2);
@@ -110,6 +114,11 @@ test('search and real submission queries preserve course context and old reviews
   assert.equal(paired.reviewCount, 1);
   assert.equal(paired.latestSemester, 'Fall 2001');
   assert.equal(detail.comments.find(item => item.id === 'legacy').semester, null);
+  assert.equal(detail.comments.find(item => item.id === 'legacy').finalGrade, null);
+  assert.equal(detail.comments.find(item => item.professorId === otherProfessor).finalGrade, null);
+  for (const comments of [detail.comments, (await queries.getProfessorDetail(professor)).comments, (await queries.getCommentsPage('', 1)).items]) {
+    assert.deepEqual(Array.from(comments, c => c.finalGrade).filter(Boolean), ['B+']);
+  }
   assert.equal(detail.comments.find(item => item.professorId === otherProfessor).semester, 'Spring 2025');
   assert.equal((await queries.getCourseProfessors(course)).length, 2);
   assert.equal((await queries.getCoursesPage('ENGL 1010', 1)).items[0].id, course);

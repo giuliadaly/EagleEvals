@@ -51,6 +51,9 @@ test('written archive keeps the full message, both dates, attribution, context, 
   for (const text of [message, 'Taken Spring 2025', 'Posted Jul 4, 2026', 'Would not take again',
     'MATH4426', 'Probability', 'Fixture Professor', 'Section changed', '/professors/teacher',
     '/courses/class', comment.sourceUrl, reportHref('review', comment.id)]) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /Final grade/);
+  const graded = renderToStaticMarkup(createElement(WrittenReview, { comment: { ...comment, finalGrade: 'P' } }));
+  assert.match(graded, /Final grade Pass \(self-reported\)/);
   const unlinked = renderToStaticMarkup(createElement(WrittenReview, {
     comment: { ...comment, professorId: 'rmp:123', courseId: null, courseTitle: null, semester: null, wouldTakeAgain: null },
   }));
@@ -156,7 +159,7 @@ test('course and professor pages keep full reviews, attribution, terms and actio
     ...components, '@/components/detail-review': loadTs('src/components/detail-review.tsx', components),
   });
   const examples = Array.from({length: 7}, (_, i) => ({
-    id: 'comment-' + i, message: 'Full text '.repeat(120) + 'last line ' + i, professorId: 'abc', professorName: 'Professor Example',
+    id: 'comment-' + i, finalGrade: i === 6 ? 'B-' : null, message: 'Full text '.repeat(120) + 'last line ' + i, professorId: 'abc', professorName: 'Professor Example',
     courseId: 'def', courseCode: 'MATH4426', courseTitle: 'Probability', semester: i ? 'Fall 2025' : null,
     createdAt: '2026-04-19', wouldTakeAgain: Boolean(i), sourceUrl: 'https://example.org/reviews/' + i, contextNote: 'Context ' + i,
   }));
@@ -175,6 +178,8 @@ test('course and professor pages keep full reviews, attribution, terms and actio
     assert.match(markup, /Read 2 more reviews/);
     assert.match(markup, /Posted Apr 19, 2026/);
     assert.match(markup, /Taken Fall 2025/);
+    assert.equal(markup.match(/Final grade B- \(self-reported\)/g)?.length, 1);
+    assert.doesNotMatch(render(1), /Final grade/);
     assert.match(markup, /Semester not recorded/);
     assert.match(markup, /Would take again/);
     assert.match(markup, /Would not take again/);

@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ message: parsed.message }, { status: parsed.status });
   const result = validateReviewSubmission(parsed.body);
   if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
-  const review = result.data;
+  // Keep grades out of the duplicate check so changing only the grade cannot repost a review.
+  const { finalGrade, ...review } = result.data;
   let selected: DbRow;
   const reviewId = newObjectId();
   try {
@@ -82,11 +83,11 @@ export async function POST(request: Request) {
       `,
       sql`
         INSERT INTO student_comments (
-          review_id, professor_id, course_id, message, would_take_again, source,
+          review_id, professor_id, course_id, message, would_take_again, final_grade, source,
           published, created_at, legacy_document, source_snapshot, imported_at
         ) VALUES (
           ${reviewId}, ${review.professorId}, ${review.courseId}, ${review.message}, ${review.wouldTakeAgain},
-          'eagleevals_anonymous', true, now(),
+          ${finalGrade}, 'eagleevals_anonymous', true, now(),
           ${JSON.stringify({ schemaVersion: 1, anonymousSubmission: true })}::jsonb,
           NULL, now()
         )

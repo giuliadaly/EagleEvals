@@ -14,6 +14,13 @@ export const reviewRatingFields = [
 
 export type ReviewRatingField = (typeof reviewRatingFields)[number];
 
+export const reviewGrades = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F", "P"] as const;
+type ReviewGrade = (typeof reviewGrades)[number];
+
+function isReviewGrade(value: unknown): value is ReviewGrade {
+  return reviewGrades.some(grade => grade === value);
+}
+
 export type AnonymousReviewSubmission = Record<ReviewRatingField, number | null> & {
   courseOverall: number;
   instructorOverall: number;
@@ -21,6 +28,7 @@ export type AnonymousReviewSubmission = Record<ReviewRatingField, number | null>
   professorId: string;
   semester: string;
   section: number | null;
+  finalGrade: ReviewGrade | null;
   message: string;
   wouldTakeAgain: boolean | null;
   firsthandConfirmed: true;
@@ -73,6 +81,11 @@ export function validateReviewSubmission(value: unknown, currentYear = new Date(
     return { ok: false, message: "Section must be a whole number from 1 to 99." };
   }
 
+  const finalGrade = isUnanswered(value.finalGrade) ? null : value.finalGrade;
+  if (finalGrade !== null && !isReviewGrade(finalGrade)) {
+    return { ok: false, message: "Select a final grade from the list or choose “Don’t share”." };
+  }
+
   const ratings = {} as Record<ReviewRatingField, number | null>;
   for (const field of reviewRatingFields) {
     const required = field === "courseOverall" || field === "instructorOverall";
@@ -113,6 +126,7 @@ export function validateReviewSubmission(value: unknown, currentYear = new Date(
       professorId,
       semester,
       section,
+      finalGrade,
       message,
       wouldTakeAgain,
       firsthandConfirmed: true,

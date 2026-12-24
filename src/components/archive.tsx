@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SearchIcon } from "@/components/icons";
 import { Pagination } from "@/components/page-parts";
-import { formatCount, formatDate, formatRating } from "@/data/format";
+import { formatCount, formatDate, formatRating, formatReviewGrade } from "@/data/format";
 import { reportHref } from "@/data/report-validation";
 import { reviewProfessorHref } from "@/data/review-browsing";
 import type { EvaluationRecord, PaginatedResult, StudentComment } from "@/data/types";
@@ -81,6 +81,7 @@ export function WrittenReview({ comment }: { comment: StudentComment }) {
       <RecordHeading record={comment} professorHref={reviewProfessorHref(comment)} />
       {comment.contextNote ? <p className={styles.note}>{comment.contextNote}</p> : null}
       <p className={`whitespace-pre-wrap ${styles.message}`}>{comment.message}</p>
+      {comment.finalGrade ? <p className={styles.note}>{formatReviewGrade(comment.finalGrade)}</p> : null}
       {comment.wouldTakeAgain !== null ? (
         <p className={styles.recommendation} data-again={comment.wouldTakeAgain}>
           {comment.wouldTakeAgain ? "Would take again" : "Would not take again"}

@@ -116,11 +116,13 @@ try {
   console.log(`PASS: ${urls.length} repeated page/API visits caused zero database queries.`);
   assert.ok((await (await get(writtenProfessors)).text()).includes('No professors match those filters'));
   const payload = { courseId: course, professorId: professor, semester: 'Fall 2001', courseOverall: 4,
-    instructorOverall: 5, message: 'Freshness fixture: clear lectures and helpful feedback every week.', firsthandConfirmed: true, guidelinesAccepted: true };
+    instructorOverall: 5, finalGrade: 'A-', message: 'Freshness fixture: clear lectures and helpful feedback every week.', firsthandConfirmed: true, guidelinesAccepted: true };
   const response = await fetch(base + '/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   assert.equal(response.status, 201, await response.clone().text());
   for (const url of [`/courses/${course}`, `/professors/${professor}`, '/comments']) {
-    assert.ok((await (await get(url)).text()).includes(payload.message), `First request must show the new review: ${url}`);
+    const html = await (await get(url)).text();
+    assert.ok(html.includes('Final grade A- (self-reported)'), `Self-reported grade must be visible immediately: ${url}`);
+    assert.ok(html.includes(payload.message), `First request must show the new review: ${url}`);
   }
   const evidence = await (await get('/api/search/evidence')).json();
   assert.deepEqual(evidence.courses.find(row => row[0] === course), [course, 1, 1]);
@@ -138,6 +140,7 @@ try {
   const second = await fetch(base + '/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({...payload, professorId: otherProfessor, instructorOverall: 3}) });
   assert.equal(second.status, 201);
   const comparison = await (await get(`/courses/${course}/compare?professor=${professor}&professor=${otherProfessor}`)).text();
+  assert.ok(comparison.includes('Final grade A- (self-reported)'));
   assert.ok(comparison.includes('5.00 / 5') && comparison.includes('3.00 / 5') && comparison.includes(payload.message), 'Comparison includes current pair-specific scores and reviews');
   assert.ok((await (await get(`/courses/${course}`)).text()).includes('<strong>4.0<small>'), 'Current course average');
   assert.equal((await (await get('/api/search/evidence')).json()).courses.find(row => row[0] === course)[1], 2);

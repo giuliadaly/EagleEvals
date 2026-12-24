@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { SemesterPicker } from "./semester-picker";
 import type { ReviewSelection } from "@/data/types";
+import { reviewGrades } from "@/data/review-validation";
 import { refreshSearchEvidence } from "./use-catalog-search";
 import { CatalogPicker } from "./catalog-picker";
 import { readReviewSubmissionResponse, uncertainSubmissionMessage, type SubmissionSuccess } from "@/data/review-submission-response";
@@ -146,6 +147,7 @@ export function AnonymousReviewForm({
           assignmentsHelpful: rating("assignmentsHelpful"),
           weeklyEffort: rating("weeklyEffort"),
           message: fields.get("message"),
+          finalGrade: fields.get("finalGrade") || null,
           wouldTakeAgain: takeAgain === "true" ? true : takeAgain === "false" ? false : null,
           firsthandConfirmed: confirmed,
           guidelinesAccepted: confirmed,
@@ -214,6 +216,21 @@ export function AnonymousReviewForm({
 
       <ReviewMessage />
 
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="final-grade" className="text-[.94rem] font-bold">
+            Final grade <span className="ml-1 text-xs font-normal text-[var(--muted)]">Optional</span>
+          </label>
+          <select id="final-grade" name="finalGrade" className="form-control max-w-40" defaultValue="" autoComplete="off" aria-describedby="grade-note">
+            <option value="">Don’t share</option>
+            {reviewGrades.map(grade => <option key={grade} value={grade}>{grade === "P" ? "Pass (P)" : grade}</option>)}
+          </select>
+        </div>
+        <p className="mt-1.5 text-xs leading-5 text-[var(--muted)]" id="grade-note">
+          If you share a grade, it’ll appear publicly with your review. Skip it if someone could recognize you in a small class.
+        </p>
+      </div>
+
       <details className="review-extra">
         <summary>Add details <small>Optional</small><span className="fold-mark" aria-hidden="true" /></summary>
         <p className="mt-4 text-sm leading-6 text-[var(--muted)]">Answer anything you remember. It’s fine to leave the rest blank.</p>
@@ -244,7 +261,7 @@ export function AnonymousReviewForm({
 
       <div className="flex flex-col items-start gap-4">
         <button className="button-primary disabled:cursor-not-allowed disabled:opacity-60" type="submit" disabled={pending}>{pending ? "Publishing…" : "Publish anonymous review"}</button>
-        <p className="text-xs leading-5 text-[var(--muted)]">No account or identifying details are saved with your review. Hosting providers may process routine security logs. <Link href="/privacy" className="underline underline-offset-2">Privacy policy</Link></p>
+        <p className="text-xs leading-5 text-[var(--muted)]">No account, name or email is required. Hosting providers may process routine security logs. <Link href="/privacy" className="underline underline-offset-2">Privacy policy</Link></p>
       </div>
     </form>
   );

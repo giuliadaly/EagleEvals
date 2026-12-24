@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BookIcon, PersonIcon } from "@/components/icons";
-import { cleanTitle, commentSourceLabel, formatDate, formatEvaluationCount, formatRating, formatReviewAvailability } from "@/data/format";
+import { cleanTitle, commentSourceLabel, formatDate, formatEvaluationCount, formatRating, formatReviewAvailability, formatReviewGrade } from "@/data/format";
 import { reviewProfessorHref } from "@/data/review-browsing";
 import type { CourseSummary, MetricValue, ProfessorSummary, StudentComment } from "@/data/types";
 import { reportHref } from "@/data/report-validation";
@@ -86,6 +86,7 @@ export function CommentCard({ comment, context }: { comment: StudentComment; con
         </span> : null}
       </div>
       <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-[var(--ink-soft)]">{comment.message}</p>
+      {comment.finalGrade ? <p className="mt-2 text-xs text-[var(--muted)]">{formatReviewGrade(comment.finalGrade)}</p> : null}
       <Link className="mt-2 inline-flex min-h-11 items-center text-xs text-[var(--muted)] underline underline-offset-4" href={reportHref("review", comment.id)}>Report review</Link>
     </article>
   );
